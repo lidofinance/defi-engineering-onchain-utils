@@ -1,0 +1,20 @@
+# Foundry build output
+cache/
+out/
+
+# Broadcast logs: keep real deployments, drop local anvil runs and dry runs
+!/broadcast
+/broadcast/*/31337/
+/broadcast/**/dry-run/
+
+# Dotenv files
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+.claude/

@@ -1,0 +1,28 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["lib"]
+
+cache = true
+cache_path = "cache"
+
+solc = "0.8.37"
+optimizer = true
+optimizer_runs = 20_000
+via_ir = true
+
+[profile.default.fuzz]
+runs = 1024
+
+[fmt]
+line_length = 120
+tab_width = 4
+multiline_func_header = "params_first_multi"
+single_line_statement_blocks = "preserve"
+prefer_compact = "none"
+wrap_comments = true
+sort_imports = true
+bracket_spacing = false
+int_types = "long"
+quote_style = "double"
