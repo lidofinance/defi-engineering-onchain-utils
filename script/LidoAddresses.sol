@@ -6,6 +6,7 @@ pragma solidity 0.8.37;
 struct LidoAddresses {
     address stETH;
     address wstETH;
+    address voting;
     address agent;
 }
 
@@ -21,6 +22,7 @@ function lidoAddresses(uint256 chainId_) pure returns (LidoAddresses memory) {
         return LidoAddresses({
             stETH: 0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84,
             wstETH: 0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0,
+            voting: 0x2e59A20f205bB85a89C53f1936454680651E618e,
             agent: 0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c
         });
     }
@@ -28,6 +30,7 @@ function lidoAddresses(uint256 chainId_) pure returns (LidoAddresses memory) {
         return LidoAddresses({
             stETH: 0x3508A952176b3c15387C97BE809eaffB1982176a,
             wstETH: 0x7E99eE3C66636DE415D2d7C880938F2f40f94De4,
+            voting: 0x49B3512c44891bef83F8967d075121Bd1b07a01B,
             agent: 0x0534aA41907c9631fae990960bCC72d75fA7cfeD
         });
     }

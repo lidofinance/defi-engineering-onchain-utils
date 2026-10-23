@@ -7,12 +7,12 @@ Easy Track top-up motions pay allowed recipients in stETH. The registry limit co
 ## Contracts
 
 - `Wrapgate`: one per partner. stETH, wstETH, recipient and treasury are immutables. `wrapAndForward()` wraps the whole stETH balance and transfers the wstETH minted to the recipient. `recoverStETHShares()` moves every stETH share to the treasury. Inherits `AssetRecoverer`.
-- `WrapgateFactory`: deploys Wrapgates with CREATE2 and a zero salt. The constructor arguments are part of the init code, so `computeAddress(recipient, recoverers)` returns the address before deployment, and it reverts for arguments `deploy` would reject. Recoverers are strictly ascending, so every set of recoverers has one address. Inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury as well.
-- `AssetRecoverer` in `src/common`: `recoverERC20(token, amount)` and `recoverEther()` send to `TREASURY` and need `RECOVER_ASSETS_ROLE`. The treasury holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE`. The recoverers passed at deployment hold `RECOVER_ASSETS_ROLE`.
+- `WrapgateFactory`: deploys Wrapgates with CREATE2 and a zero salt. The constructor arguments are part of the init code, so `computeAddress(recipient)` returns the address before deployment, and it reverts for a zero recipient as `deploy` does. Every partner has one address. Inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury as well.
+- `AssetRecoverer` in `src/common`: `recoverERC20(token, amount)` and `recoverEther()` send to `TREASURY` and need `RECOVER_ASSETS_ROLE`. The admin holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` and is the only account that can grant the role.
 
 ## Flow
 
-1. Deploy the Wrapgate for the partner through the factory. Deploy before the add-recipient motion, so the `WrapgateDeployed` event records the recipient and the recoverers on chain and the checklist below can read the deployed contract.
+1. Deploy the Wrapgate for the partner through the factory. Deploy before the add-recipient motion, so the `WrapgateDeployed` event records the recipient on chain and the checklist below can read the deployed contract.
 2. The committee adds the Wrapgate address to the allowed recipients registry with the usual add-recipient motion.
 3. Top-up motions pay stETH to the Wrapgate like any other recipient.
 4. Anyone calls `wrapAndForward()`. The partner receives wstETH.
@@ -21,9 +21,9 @@ Easy Track top-up motions pay allowed recipients in stETH. The registry limit co
 
 ## Trust and roles
 
-- `TREASURY`, the Lido DAO Agent on mainnet, is the only destination for recovered assets and the only role admin.
-- The recoverers, the committee multisig for the Rewards Share program, can send any asset held by a Wrapgate to the treasury, including stETH that has not been wrapped yet.
-- `wrapAndForward()` is permissionless. A partner who wraps right after each enactment leaves no window to recover the stETH, so treat enactment as final. The control that works is cancelling the top-up motion during its objection period. Recovery after enactment is best effort, and a pending Safe transaction is public long before it is broadcast.
+- `TREASURY`, the Lido DAO Agent on mainnet, is the only destination for recovered assets. The DAO Voting holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` and is the only role admin.
+- Only the Voting holds `RECOVER_ASSETS_ROLE` at deployment, so returning any asset held by a Wrapgate to the treasury, stETH that has not been wrapped yet included, takes a DAO vote. The committee multisig holds no role. A vote can grant it the role.
+- `wrapAndForward()` is permissionless. Once a top-up is enacted anyone can wrap in the next block and recovery takes a vote, so treat enactment as final. The control that works is cancelling the top-up motion during its objection period.
 - `wrapAndForward()` forwards only the wstETH it mints. Stray wstETH goes to the treasury through `recoverERC20`, like every asset other than stETH.
 - No upgrades, no setters, no owner.
 
@@ -40,17 +40,17 @@ Rewards Share stETH program: registry `0xdc7300622948a7AdaF339783F6991F9cdDD7977
 
 Run every check against the factory address recorded above, taken from this repository, never from the partner or from a `WrapgateDeployed` event.
 
-- The recipient address in the motion equals `computeAddress(partner, [committee])` on the recorded factory.
-- The Wrapgate is deployed: the address holds code, `RECIPIENT()` is the partner and `getRoleMembers(RECOVER_ASSETS_ROLE)` is the treasury and the committee.
+- The recipient address in the motion equals `computeAddress(partner)` on the recorded factory.
+- The Wrapgate is deployed: the address holds code, `RECIPIENT()` is the partner and `getRoleMembers(RECOVER_ASSETS_ROLE)` is the Voting only.
 - The recipient is not the factory address.
 - The partner address was confirmed through the usual channel.
 - The motion title names the partner and says wstETH.
 
 ## Operations
 
-- Call `wrapAndForward()` after each top-up enactment. Anyone may call it, partners included.
+- Call `wrapAndForward()` after each top-up enactment. Anyone may call it, partners included. `enactMotion` is permissionless as well, so the enactor can bundle both calls in one transaction and leave no stETH waiting on the Wrapgate.
 - To return stETH to the treasury, call `recoverStETHShares()`. It moves every share and takes no amount, so a rebase between signing and execution changes nothing. `recoverERC20(stETH, amount)` converts the amount to shares at execution time instead: after a positive rebase it leaves shares behind, after a negative one it reverts.
-- stETH that lands on the computed address before deployment is reachable once the Wrapgate is deployed with the same recipient and recoverers. Deploy first anyway, see the flow.
+- stETH that lands on the computed address before deployment is reachable once the Wrapgate is deployed for that recipient. Deploy first anyway, see the flow.
 
 ## Scripts
 
@@ -64,13 +64,13 @@ just deploy-factory 560048 --account <name> --verify
 forge script script/wrapgate/DeployWrapgateFactory.s.sol --rpc-url 560048 --broadcast --account <name> --verify
 ```
 
-Deploy a Wrapgate and print the add-recipient motion calldata. `RECOVERERS` is comma separated, strictly ascending and never empty. The script checks that the factory carries the Lido addresses of the chain. For a Wrapgate that already exists the same command skips the broadcast and prints the calldata again.
+Deploy a Wrapgate and print the add-recipient motion calldata. The script checks that the factory carries the Lido addresses of the chain. For a Wrapgate that already exists the same command skips the broadcast and prints the calldata again.
 
 ```shell
-WRAPGATE_FACTORY=<factory> RECIPIENT=<partner> RECOVERERS=<committee> TITLE="<title>" \
+WRAPGATE_FACTORY=<factory> RECIPIENT=<partner> TITLE="<title>" \
   just deploy-wrapgate 560048 --account <name> --verify
 
-WRAPGATE_FACTORY=<factory> RECIPIENT=<partner> RECOVERERS=<committee> TITLE="<title>" \
+WRAPGATE_FACTORY=<factory> RECIPIENT=<partner> TITLE="<title>" \
   forge script script/wrapgate/DeployWrapgate.s.sol --rpc-url 560048 --broadcast --account <name> --verify
 ```
 

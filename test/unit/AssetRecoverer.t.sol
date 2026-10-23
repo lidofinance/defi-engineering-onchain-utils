@@ -17,22 +17,20 @@ contract AssetRecovererTest is Test {
     uint256 internal constant PARTIAL_TOKEN_AMOUNT = 23 ether;
     uint256 internal constant ETHER_AMOUNT = 4.5 ether;
 
+    address internal admin = makeAddr("admin");
     address internal treasury = makeAddr("treasury");
     address internal recoverer = makeAddr("recoverer");
-    address internal secondRecoverer = makeAddr("secondRecoverer");
     address internal stranger = makeAddr("stranger");
-
-    address[] internal recoverers;
 
     ERC20Mock internal token;
     AssetRecovererHarness internal assetRecoverer;
 
     function setUp() public {
-        recoverers.push(recoverer);
-        recoverers.push(secondRecoverer);
-
         token = new ERC20Mock();
-        assetRecoverer = new AssetRecovererHarness(treasury, recoverers);
+        assetRecoverer = new AssetRecovererHarness(admin, treasury);
+
+        vm.prank(admin);
+        assetRecoverer.grantRole(RECOVER_ASSETS_ROLE, recoverer);
 
         vm.label(address(token), "token");
         vm.label(address(assetRecoverer), "assetRecoverer");
@@ -42,38 +40,53 @@ contract AssetRecovererTest is Test {
         assertEq(assetRecoverer.RECOVER_ASSETS_ROLE(), RECOVER_ASSETS_ROLE, "RECOVER_ASSETS_ROLE");
     }
 
+    function test_RevertWhen_AdminIsZero() external {
+        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
+        new AssetRecovererHarness(address(0), treasury);
+    }
+
     function test_RevertWhen_TreasuryIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new AssetRecovererHarness(address(0), recoverers);
+        new AssetRecovererHarness(admin, address(0));
     }
 
     function test_ConstructorSetsTreasury() external view {
         assertEq(assetRecoverer.TREASURY(), treasury, "TREASURY");
     }
 
-    function test_ConstructorSeedsRoles() external view {
-        bytes32 adminRole = assetRecoverer.DEFAULT_ADMIN_ROLE();
+    function test_ConstructorSeedsAdminRoles() external {
+        AssetRecovererHarness bare = new AssetRecovererHarness(admin, treasury);
 
-        assertTrue(assetRecoverer.hasRole(adminRole, treasury), "treasury admin");
-        assertTrue(assetRecoverer.hasRole(RECOVER_ASSETS_ROLE, treasury), "treasury recoverer");
-        assertTrue(assetRecoverer.hasRole(RECOVER_ASSETS_ROLE, recoverer), "recoverer");
-        assertTrue(assetRecoverer.hasRole(RECOVER_ASSETS_ROLE, secondRecoverer), "second recoverer");
-        assertEq(assetRecoverer.getRoleMemberCount(adminRole), 1, "admin count");
-        assertEq(assetRecoverer.getRoleMemberCount(RECOVER_ASSETS_ROLE), 3, "recoverer count");
+        bytes32 adminRole = bare.DEFAULT_ADMIN_ROLE();
+
+        assertTrue(bare.hasRole(adminRole, admin), "admin role");
+        assertTrue(bare.hasRole(RECOVER_ASSETS_ROLE, admin), "admin recoverer");
+        assertFalse(bare.hasRole(RECOVER_ASSETS_ROLE, treasury), "treasury recoverer");
+        assertEq(bare.getRoleMemberCount(adminRole), 1, "admin count");
+        assertEq(bare.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
     }
 
-    function test_ConstructorAcceptsEmptyRecoverers() external {
-        address[] memory noRecoverers;
+    function test_AdminGrantsRecoverer() external {
+        AssetRecovererHarness bare = new AssetRecovererHarness(admin, treasury);
 
-        AssetRecovererHarness bare = new AssetRecovererHarness(treasury, noRecoverers);
+        vm.prank(admin);
+        bare.grantRole(RECOVER_ASSETS_ROLE, recoverer);
 
-        assertTrue(bare.hasRole(RECOVER_ASSETS_ROLE, treasury), "treasury recoverer");
-        assertEq(bare.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
+        assertTrue(bare.hasRole(RECOVER_ASSETS_ROLE, recoverer), "recoverer");
+        assertEq(bare.getRoleMemberCount(RECOVER_ASSETS_ROLE), 2, "recoverer count");
+    }
+
+    function test_RevertWhen_StrangerGrantsRecoverer() external {
+        bytes32 adminRole = assetRecoverer.DEFAULT_ADMIN_ROLE();
+
+        vm.prank(stranger);
+        vm.expectRevert(_encodeUnauthorized(stranger, adminRole));
+        assetRecoverer.grantRole(RECOVER_ASSETS_ROLE, stranger);
     }
 
     function test_RevertWhen_RecoverERC20CallerLacksRole() external {
         vm.prank(stranger);
-        vm.expectRevert(_encodeUnauthorized(stranger));
+        vm.expectRevert(_encodeUnauthorized(stranger, RECOVER_ASSETS_ROLE));
         assetRecoverer.recoverERC20(address(token), TOKEN_AMOUNT);
     }
 
@@ -116,10 +129,10 @@ contract AssetRecovererTest is Test {
         assertEq(token.balanceOf(address(assetRecoverer)), 0, "assetRecoverer balance");
     }
 
-    function test_RecoverERC20PartialAmountByTreasury() external {
+    function test_RecoverERC20PartialAmountByAdmin() external {
         token.mint(address(assetRecoverer), TOKEN_AMOUNT);
 
-        vm.prank(treasury);
+        vm.prank(admin);
         assetRecoverer.recoverERC20(address(token), PARTIAL_TOKEN_AMOUNT);
 
         assertEq(token.balanceOf(treasury), PARTIAL_TOKEN_AMOUNT, "treasury balance");
@@ -130,7 +143,7 @@ contract AssetRecovererTest is Test {
 
     function test_RevertWhen_RecoverEtherCallerLacksRole() external {
         vm.prank(stranger);
-        vm.expectRevert(_encodeUnauthorized(stranger));
+        vm.expectRevert(_encodeUnauthorized(stranger, RECOVER_ASSETS_ROLE));
         assetRecoverer.recoverEther();
     }
 
@@ -153,14 +166,14 @@ contract AssetRecovererTest is Test {
         assertEq(address(assetRecoverer).balance, 0, "assetRecoverer balance");
     }
 
-    function test_TreasuryRevokesRecoverer() external {
-        vm.prank(treasury);
+    function test_AdminRevokesRecoverer() external {
+        vm.prank(admin);
         assetRecoverer.revokeRole(RECOVER_ASSETS_ROLE, recoverer);
 
         vm.deal(address(assetRecoverer), ETHER_AMOUNT);
 
         vm.prank(recoverer);
-        vm.expectRevert(_encodeUnauthorized(recoverer));
+        vm.expectRevert(_encodeUnauthorized(recoverer, RECOVER_ASSETS_ROLE));
         assetRecoverer.recoverEther();
     }
 
@@ -171,8 +184,8 @@ contract AssetRecovererTest is Test {
         vm.label(address(reenteringToken), "reenteringToken");
     }
 
-    function _encodeUnauthorized(address account) private pure returns (bytes memory) {
+    function _encodeUnauthorized(address account, bytes32 role) private pure returns (bytes memory) {
         bytes4 selector = IAccessControl.AccessControlUnauthorizedAccount.selector;
-        return abi.encodeWithSelector(selector, account, RECOVER_ASSETS_ROLE);
+        return abi.encodeWithSelector(selector, account, role);
     }
 }

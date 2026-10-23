@@ -12,7 +12,8 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
  * @title AssetRecoverer
  * @notice Role-gated recovery of ERC20 tokens and ether to a treasury.
  * @dev Inherit to give a utility a recovery path. The treasury, the Lido DAO Agent on mainnet, is the only
- *      destination and the only role admin. Holders of `RECOVER_ASSETS_ROLE` trigger the recovery.
+ *      destination. The admin, the Lido DAO Voting on mainnet, is the only role admin. It holds
+ *      `RECOVER_ASSETS_ROLE` from deployment and grants the role to further accounts through `grantRole`.
  */
 abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTransient {
     using SafeERC20 for IERC20;
@@ -61,21 +62,16 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @param treasury_ Destination of recovered assets. Receives `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE`.
-     *        Non-zero.
-     * @param recoverers_ Additional holders of `RECOVER_ASSETS_ROLE`. May be empty.
+     * @param admin_ Receives `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE`. Non-zero.
+     * @param treasury_ Destination of recovered assets. Non-zero.
      */
-    constructor(address treasury_, address[] memory recoverers_) {
-        if (treasury_ == address(0)) revert ZeroAddress();
+    constructor(address admin_, address treasury_) {
+        if (admin_ == address(0) || treasury_ == address(0)) revert ZeroAddress();
 
         TREASURY = treasury_;
 
-        _grantRole(DEFAULT_ADMIN_ROLE, treasury_);
-        _grantRole(RECOVER_ASSETS_ROLE, treasury_);
-
-        for (uint256 i; i < recoverers_.length; ++i) {
-            _grantRole(RECOVER_ASSETS_ROLE, recoverers_[i]);
-        }
+        _grantRole(DEFAULT_ADMIN_ROLE, admin_);
+        _grantRole(RECOVER_ASSETS_ROLE, admin_);
     }
 
     /*//////////////////////////////////////////////////////////////

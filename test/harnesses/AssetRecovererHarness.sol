@@ -6,5 +6,5 @@ import {AssetRecoverer} from "src/common/AssetRecoverer.sol";
 
 /// @notice Concrete `AssetRecoverer` for its unit tests.
 contract AssetRecovererHarness is AssetRecoverer {
-    constructor(address treasury_, address[] memory recoverers_) AssetRecoverer(treasury_, recoverers_) {}
+    constructor(address admin_, address treasury_) AssetRecoverer(admin_, treasury_) {}
 }

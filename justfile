@@ -48,6 +48,6 @@ make-fork chain_id=default_chain_id *args:
 deploy-factory chain_id *args:
     forge script script/wrapgate/DeployWrapgateFactory.s.sol --rpc-url {{chain_id}} --broadcast {{args}}
 
-# Deploy a Wrapgate on chain_id and print the add-recipient calldata. Reads WRAPGATE_FACTORY, RECIPIENT, RECOVERERS and TITLE.
+# Deploy a Wrapgate on chain_id and print the add-recipient calldata. Reads WRAPGATE_FACTORY, RECIPIENT and TITLE.
 deploy-wrapgate chain_id *args:
     forge script script/wrapgate/DeployWrapgate.s.sol --rpc-url {{chain_id}} --broadcast {{args}}

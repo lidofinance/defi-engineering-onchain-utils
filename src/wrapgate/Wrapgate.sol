@@ -65,16 +65,16 @@ contract Wrapgate is AssetRecoverer {
      * @param stETH_ stETH token. Non-zero.
      * @param wstETH_ wstETH token. Non-zero.
      * @param recipient_ Receiver of the wrapped wstETH. Non-zero.
-     * @param treasury_ Destination of recovered assets and role admin, see `AssetRecoverer`.
-     * @param recoverers_ Additional holders of `RECOVER_ASSETS_ROLE`, see `AssetRecoverer`.
+     * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE`, see `AssetRecoverer`.
+     * @param treasury_ Destination of recovered assets, see `AssetRecoverer`.
      */
     constructor(
         address stETH_,
         address wstETH_,
         address recipient_,
-        address treasury_,
-        address[] memory recoverers_
-    ) AssetRecoverer(treasury_, recoverers_) {
+        address admin_,
+        address treasury_
+    ) AssetRecoverer(admin_, treasury_) {
         if (stETH_ == address(0) || wstETH_ == address(0) || recipient_ == address(0)) {
             revert ZeroAddress();
         }

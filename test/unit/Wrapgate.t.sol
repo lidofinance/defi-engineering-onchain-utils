@@ -35,22 +35,18 @@ contract WrapgateTest is Test {
     uint256 internal constant TOKEN_AMOUNT = 123 ether;
 
     address internal recipient = makeAddr("recipient");
+    address internal admin = makeAddr("admin");
     address internal treasury = makeAddr("treasury");
-    address internal committee = makeAddr("committee");
     address internal stranger = makeAddr("stranger");
-
-    address[] internal recoverers;
 
     StETHMock internal stETH;
     WstETHMock internal wstETH;
     Wrapgate internal wrapgate;
 
     function setUp() public {
-        recoverers.push(committee);
-
         stETH = new StETHMock(TOTAL_POOLED_ETHER, TOTAL_SHARES);
         wstETH = new WstETHMock(stETH);
-        wrapgate = new Wrapgate(address(stETH), address(wstETH), recipient, treasury, recoverers);
+        wrapgate = new Wrapgate(address(stETH), address(wstETH), recipient, admin, treasury);
 
         vm.label(address(stETH), "stETH");
         vm.label(address(wstETH), "wstETH");
@@ -59,17 +55,17 @@ contract WrapgateTest is Test {
 
     function test_RevertWhen_StETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(0), address(wstETH), recipient, treasury, recoverers);
+        new Wrapgate(address(0), address(wstETH), recipient, admin, treasury);
     }
 
     function test_RevertWhen_WstETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(0), recipient, treasury, recoverers);
+        new Wrapgate(address(stETH), address(0), recipient, admin, treasury);
     }
 
     function test_RevertWhen_RecipientIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(wstETH), address(0), treasury, recoverers);
+        new Wrapgate(address(stETH), address(wstETH), address(0), admin, treasury);
     }
 
     function test_ConstructorSetsImmutables() external view {
@@ -80,10 +76,9 @@ contract WrapgateTest is Test {
     }
 
     function test_ConstructorSeedsRoles() external view {
-        assertTrue(wrapgate.hasRole(wrapgate.DEFAULT_ADMIN_ROLE(), treasury), "treasury admin");
-        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, treasury), "treasury recoverer");
-        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, committee), "committee recoverer");
-        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 2, "recoverer count");
+        assertTrue(wrapgate.hasRole(wrapgate.DEFAULT_ADMIN_ROLE(), admin), "admin role");
+        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, admin), "admin recoverer");
+        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
     }
 
     function test_RevertWhen_NothingToWrap() external {
@@ -218,7 +213,7 @@ contract WrapgateTest is Test {
     }
 
     function test_RevertWhen_RecoverStETHSharesNothingToRecover() external {
-        vm.prank(committee);
+        vm.prank(admin);
         vm.expectRevert(AssetRecoverer.NothingToRecover.selector);
         wrapgate.recoverStETHShares();
     }
@@ -229,7 +224,7 @@ contract WrapgateTest is Test {
         vm.expectEmit(address(wrapgate));
         emit Wrapgate.StETHSharesRecovered(SHARES);
 
-        vm.prank(committee);
+        vm.prank(admin);
         wrapgate.recoverStETHShares();
 
         _assertAllSharesRecovered();
@@ -239,7 +234,7 @@ contract WrapgateTest is Test {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(POOLED_ETHER_AFTER_POSITIVE_REBASE);
 
-        vm.prank(committee);
+        vm.prank(admin);
         wrapgate.recoverStETHShares();
 
         _assertAllSharesRecovered();
@@ -249,16 +244,7 @@ contract WrapgateTest is Test {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(POOLED_ETHER_BELOW_RATE_ONE);
 
-        vm.prank(committee);
-        wrapgate.recoverStETHShares();
-
-        _assertAllSharesRecovered();
-    }
-
-    function test_RecoverStETHSharesByTreasury() external {
-        stETH.mintShares(address(wrapgate), SHARES);
-
-        vm.prank(treasury);
+        vm.prank(admin);
         wrapgate.recoverStETHShares();
 
         _assertAllSharesRecovered();
@@ -268,7 +254,7 @@ contract WrapgateTest is Test {
         ReenteringERC20Mock reenteringToken = _deployReenteringToken();
         reenteringToken.setReentryCalldata(abi.encodeCall(Wrapgate.recoverStETHShares, ()));
 
-        vm.prank(committee);
+        vm.prank(admin);
         vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
         wrapgate.recoverERC20(address(reenteringToken), TOKEN_AMOUNT);
     }
@@ -277,17 +263,17 @@ contract WrapgateTest is Test {
         ReenteringERC20Mock reenteringToken = _deployReenteringToken();
         reenteringToken.setReentryCalldata(abi.encodeCall(Wrapgate.wrapAndForward, ()));
 
-        vm.prank(committee);
+        vm.prank(admin);
         vm.expectRevert(ReentrancyGuardTransient.ReentrancyGuardReentrantCall.selector);
         wrapgate.recoverERC20(address(reenteringToken), TOKEN_AMOUNT);
     }
 
-    function test_RecoverERC20StETHByCommittee() external {
+    function test_RecoverERC20StETHRoundUpAmountRecoversAllShares() external {
         stETH.mintShares(address(wrapgate), SHARES);
 
         uint256 stETHAmount = stETH.getPooledEthBySharesRoundUp(SHARES);
 
-        vm.prank(committee);
+        vm.prank(admin);
         wrapgate.recoverERC20(address(stETH), stETHAmount);
 
         _assertAllSharesRecovered();
@@ -298,7 +284,7 @@ contract WrapgateTest is Test {
 
         uint256 stETHAmount = stETH.balanceOf(address(wrapgate));
 
-        vm.prank(committee);
+        vm.prank(admin);
         wrapgate.recoverERC20(address(stETH), stETHAmount);
 
         assertEq(stETH.sharesOf(address(wrapgate)), ONE_SHARE, "wrapgate shares");
@@ -314,7 +300,7 @@ contract WrapgateTest is Test {
 
         uint256 sharesLeft = SHARES - stETH.getSharesByPooledEth(staleAmount);
 
-        vm.prank(committee);
+        vm.prank(admin);
         wrapgate.recoverERC20(address(stETH), staleAmount);
 
         assertGt(sharesLeft, 0, "stale amount under-recovers");
@@ -325,7 +311,7 @@ contract WrapgateTest is Test {
     function test_RecoverERC20StrayWstETHSendsToTreasury() external {
         wstETH.mint(address(wrapgate), STRAY_WSTETH);
 
-        vm.prank(committee);
+        vm.prank(admin);
         wrapgate.recoverERC20(address(wstETH), STRAY_WSTETH);
 
         assertEq(wstETH.balanceOf(address(wrapgate)), 0, "wrapgate wstETH");

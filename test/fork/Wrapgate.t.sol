@@ -28,9 +28,6 @@ abstract contract WrapgateForkTest is Test {
     uint256 internal constant TOP_UP = 5_555_555_555_555_555_555;
 
     address internal recipient = makeAddr("recipient");
-    address internal committee = makeAddr("committee");
-
-    address[] internal recoverers;
 
     LidoAddresses internal lido;
     IStETHFork internal stETH;
@@ -53,20 +50,20 @@ abstract contract WrapgateForkTest is Test {
         lido = lidoAddresses(block.chainid);
         stETH = IStETHFork(lido.stETH);
         wstETH = IERC20(lido.wstETH);
-        recoverers.push(committee);
 
-        wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.agent);
-        wrapgate = Wrapgate(wrapgateFactory.deploy(recipient, recoverers));
+        wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.agent);
+        wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
         vm.label(lido.stETH, "stETH");
         vm.label(lido.wstETH, "wstETH");
+        vm.label(lido.voting, "voting");
         vm.label(lido.agent, "agent");
         vm.label(address(wrapgateFactory), "wrapgateFactory");
         vm.label(address(wrapgate), "wrapgate");
     }
 
     function testFork_DeployMatchesComputeAddress() external view {
-        assertEq(wrapgateFactory.computeAddress(recipient, recoverers), address(wrapgate), "computeAddress");
+        assertEq(wrapgateFactory.computeAddress(recipient), address(wrapgate), "computeAddress");
     }
 
     function testFork_WrapAndForwardSendsAllSharesAsWstETH() external {
@@ -97,7 +94,7 @@ abstract contract WrapgateForkTest is Test {
 
         uint256 agentSharesBefore = stETH.sharesOf(lido.agent);
 
-        vm.prank(committee);
+        vm.prank(lido.voting);
         wrapgate.recoverStETHShares();
 
         assertEq(stETH.sharesOf(address(wrapgate)), 0, "wrapgate shares");

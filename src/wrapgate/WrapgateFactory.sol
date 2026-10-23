@@ -7,11 +7,11 @@ import {Wrapgate} from "src/wrapgate/Wrapgate.sol";
 
 /**
  * @title WrapgateFactory
- * @notice Deploys `Wrapgate` contracts at addresses derived from their recipient and recoverers.
+ * @notice Deploys `Wrapgate` contracts at addresses derived from their recipient.
  * @dev CREATE2 with a zero salt. The constructor arguments are part of the init code, so the init code hash alone
- *      identifies a Wrapgate and its address can be computed before deployment. Recoverers are strictly ascending, so
- *      every set of recoverers has exactly one address. The factory keeps no registry. Assets sent to the factory by
- *      mistake are recovered to the treasury, see `AssetRecoverer`.
+ *      identifies a Wrapgate and its address can be computed before deployment. Every recipient has exactly one
+ *      address. The factory keeps no registry. Assets sent to the factory by mistake are recovered to the treasury,
+ *      see `AssetRecoverer`.
  */
 contract WrapgateFactory is AssetRecoverer {
     /*//////////////////////////////////////////////////////////////
@@ -31,6 +31,9 @@ contract WrapgateFactory is AssetRecoverer {
     /// @notice wstETH token passed to every Wrapgate.
     address public immutable WSTETH;
 
+    /// @notice Role admin and holder of `RECOVER_ASSETS_ROLE` passed to every Wrapgate.
+    address public immutable ADMIN;
+
     /*//////////////////////////////////////////////////////////////
                                 EVENTS
     //////////////////////////////////////////////////////////////*/
@@ -39,20 +42,15 @@ contract WrapgateFactory is AssetRecoverer {
      * @notice Emitted when a Wrapgate is deployed.
      * @param wrapgate Deployed Wrapgate.
      * @param recipient Receiver of the wrapped wstETH.
-     * @param recoverers Additional holders of `RECOVER_ASSETS_ROLE`.
      */
-    event WrapgateDeployed(address indexed wrapgate, address indexed recipient, address[] recoverers);
+    event WrapgateDeployed(address indexed wrapgate, address indexed recipient);
 
     /*//////////////////////////////////////////////////////////////
                                 ERRORS
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Thrown when the Wrapgate for the given arguments already exists.
+    /// @notice Thrown when the Wrapgate for the given recipient already exists.
     error AlreadyDeployed(address wrapgate);
-
-    /// @notice Thrown when the recoverers are not strictly ascending, which also rejects duplicates and the zero
-    /// address.
-    error RecoverersNotAscending();
 
     /*//////////////////////////////////////////////////////////////
                               CONSTRUCTOR
@@ -61,13 +59,15 @@ contract WrapgateFactory is AssetRecoverer {
     /**
      * @param stETH_ stETH token. Non-zero.
      * @param wstETH_ wstETH token. Non-zero.
-     * @param treasury_ Destination of recovered assets and role admin for the factory and every Wrapgate. Non-zero.
+     * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE` for the factory and every Wrapgate. Non-zero.
+     * @param treasury_ Destination of recovered assets for the factory and every Wrapgate. Non-zero.
      */
-    constructor(address stETH_, address wstETH_, address treasury_) AssetRecoverer(treasury_, new address[](0)) {
-        if (stETH_ == address(0) || wstETH_ == address(0)) revert ZeroAddress();
+    constructor(address stETH_, address wstETH_, address admin_, address treasury_) AssetRecoverer(admin_, treasury_) {
+        if (stETH_ == address(0) || wstETH_ == address(0) || admin_ == address(0)) revert ZeroAddress();
 
         STETH = stETH_;
         WSTETH = wstETH_;
+        ADMIN = admin_;
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -75,19 +75,18 @@ contract WrapgateFactory is AssetRecoverer {
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @notice Deploys the Wrapgate for `recipient_` and `recoverers_`.
+     * @notice Deploys the Wrapgate for `recipient_`.
      * @dev Permissionless. Reverts with `AlreadyDeployed` when the computed address already holds code.
      * @param recipient_ Receiver of the wrapped wstETH. Non-zero.
-     * @param recoverers_ Additional holders of `RECOVER_ASSETS_ROLE`, strictly ascending.
-     * @return wrapgate Deployed Wrapgate, equal to `computeAddress(recipient_, recoverers_)`.
+     * @return wrapgate Deployed Wrapgate, equal to `computeAddress(recipient_)`.
      */
-    function deploy(address recipient_, address[] calldata recoverers_) external returns (address wrapgate) {
-        wrapgate = _computeAddress(recipient_, recoverers_);
+    function deploy(address recipient_) external returns (address wrapgate) {
+        wrapgate = _computeAddress(recipient_);
         if (wrapgate.code.length != 0) revert AlreadyDeployed(wrapgate);
 
-        emit WrapgateDeployed(wrapgate, recipient_, recoverers_);
+        emit WrapgateDeployed(wrapgate, recipient_);
 
-        new Wrapgate{salt: SALT}(STETH, WSTETH, recipient_, TREASURY, recoverers_);
+        new Wrapgate{salt: SALT}(STETH, WSTETH, recipient_, ADMIN, TREASURY);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -95,35 +94,25 @@ contract WrapgateFactory is AssetRecoverer {
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @notice Returns the address of the Wrapgate for `recipient_` and `recoverers_`, deployed or not.
-     * @dev Reverts for arguments `deploy` rejects, so every address returned is deployable.
+     * @notice Returns the address of the Wrapgate for `recipient_`, deployed or not.
+     * @dev Reverts for a zero recipient, as `deploy` does, so every address returned is deployable.
      * @param recipient_ Receiver of the wrapped wstETH. Non-zero.
-     * @param recoverers_ Additional holders of `RECOVER_ASSETS_ROLE`, strictly ascending.
      */
-    function computeAddress(address recipient_, address[] calldata recoverers_) external view returns (address) {
-        return _computeAddress(recipient_, recoverers_);
+    function computeAddress(address recipient_) external view returns (address) {
+        return _computeAddress(recipient_);
     }
 
     /*//////////////////////////////////////////////////////////////
                         PRIVATE VIEW FUNCTIONS
     //////////////////////////////////////////////////////////////*/
 
-    /// @dev Validates the arguments, then derives the CREATE2 address from the init code hash.
-    function _computeAddress(address recipient_, address[] calldata recoverers_) private view returns (address) {
+    /// @dev Validates the recipient, then derives the CREATE2 address from the init code hash.
+    function _computeAddress(address recipient_) private view returns (address) {
         if (recipient_ == address(0)) revert ZeroAddress();
-        if (!_isAscending(recoverers_)) revert RecoverersNotAscending();
 
-        bytes memory constructorArgs = abi.encode(STETH, WSTETH, recipient_, TREASURY, recoverers_);
+        bytes memory constructorArgs = abi.encode(STETH, WSTETH, recipient_, ADMIN, TREASURY);
         bytes32 initCodeHash = keccak256(bytes.concat(type(Wrapgate).creationCode, constructorArgs));
         // CREATE2 address per EIP-1014
         return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), SALT, initCodeHash)))));
-    }
-
-    /// @dev Strictly ascending, which also rules out duplicates and the zero address.
-    function _isAscending(address[] calldata recoverers_) private pure returns (bool) {
-        for (uint256 i; i < recoverers_.length; ++i) {
-            if (recoverers_[i] == address(0) || (i != 0 && recoverers_[i] <= recoverers_[i - 1])) return false;
-        }
-        return true;
     }
 }
