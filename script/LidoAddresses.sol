@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: 2026 Lido <info@lido.fi>
+// SPDX-License-Identifier: GPL-3.0
+pragma solidity 0.8.37;
+
+/// @notice Lido core addresses of one network, shared by the scripts and the fork tests.
+struct LidoAddresses {
+    address stETH;
+    address wstETH;
+    address agent;
+}
+
+/// @notice Thrown when `chainId` has no recorded Lido addresses.
+error UnsupportedChain(uint256 chainId);
+
+uint256 constant MAINNET_CHAIN_ID = 1;
+uint256 constant HOODI_CHAIN_ID = 560048;
+
+/// @notice Returns the Lido core addresses for `chainId_`. Mainnet and Hoodi are supported.
+function lidoAddresses(uint256 chainId_) pure returns (LidoAddresses memory) {
+    if (chainId_ == MAINNET_CHAIN_ID) {
+        return LidoAddresses({
+            stETH: 0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84,
+            wstETH: 0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0,
+            agent: 0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c
+        });
+    }
+    if (chainId_ == HOODI_CHAIN_ID) {
+        return LidoAddresses({
+            stETH: 0x3508A952176b3c15387C97BE809eaffB1982176a,
+            wstETH: 0x7E99eE3C66636DE415D2d7C880938F2f40f94De4,
+            agent: 0x0534aA41907c9631fae990960bCC72d75fA7cfeD
+        });
+    }
+
+    revert UnsupportedChain(chainId_);
+}

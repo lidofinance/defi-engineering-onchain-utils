@@ -8,6 +8,8 @@ cache = true
 cache_path = "cache"
 
 solc = "0.8.37"
+# Pinned so the Wrapgate init code embedded in the factory does not drift with the forge default.
+evm_version = "osaka"
 optimizer = true
 optimizer_runs = 20_000
 via_ir = true
@@ -26,3 +28,12 @@ sort_imports = true
 bracket_spacing = false
 int_types = "long"
 quote_style = "double"
+
+# Chain ids as --rpc-url aliases, resolved from RPC_URL_<chain id> only when that variable is set.
+[rpc_endpoints]
+1 = "${RPC_URL_1}"
+560048 = "${RPC_URL_560048}"
+
+[etherscan]
+mainnet = {key = "${ETHERSCAN_API_KEY}"}
+hoodi = {key = "${ETHERSCAN_API_KEY}", chain = 560048}
