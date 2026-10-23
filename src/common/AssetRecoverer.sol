@@ -36,7 +36,11 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
                                 EVENTS
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Emitted when `amount` of `token` is recovered to `TREASURY`.
+    /**
+     * @notice Emitted when `amount` of `token` is sent to `TREASURY`.
+     * @param token Token recovered.
+     * @param amount Amount requested. A rebasing or fee-on-transfer token can deliver less.
+     */
     event ERC20Recovered(address indexed token, uint256 amount);
 
     /// @notice Emitted when `amount` of ether is recovered to `TREASURY`.
@@ -80,6 +84,8 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
 
     /**
      * @notice Transfers `amount_` of `token_` to `TREASURY`.
+     * @dev An stETH amount maps to shares at execution time and can leave dust after a rebase. Utilities that hold
+     *      stETH expose a share-based recovery for that reason.
      * @param token_ ERC20 token to recover.
      * @param amount_ Amount to transfer. Non-zero.
      */

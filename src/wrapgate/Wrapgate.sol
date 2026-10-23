@@ -112,7 +112,7 @@ contract Wrapgate is AssetRecoverer {
 
     /**
      * @notice Transfers every stETH share held to `TREASURY`.
-     * @dev Share based, so the amount needs no precomputation and the transfer stays exact across rebases and at any
+     * @dev Share based, so the amount needs no pre-computation and the transfer stays exact across rebases and at any
      *      share rate. `recoverERC20` with an stETH amount maps that amount to shares at execution time instead.
      */
     function recoverStETHShares() external nonReentrant onlyRole(RECOVER_ASSETS_ROLE) {
