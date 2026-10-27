@@ -101,3 +101,13 @@ RPC_URL_1=<url> RPC_URL_560048=<url> just test-fork
 
 RPC_URL_1=<url> RPC_URL_560048=<url> forge test --match-path 'test/fork/*' -vvv
 ```
+
+## Integration tests
+
+`test/integration/Wrapgate.t.sol` runs the payout through the deployed Easy Track on a mainnet fork, behind `RPC_URL_1`. It deploys a Wrapgate, adds it to the Rewards Share registry with the real add-recipient motion, tops it up with the real top-up motion, warps past the motion duration, enacts and wraps. The payout test skips when the program budget at the forked block cannot cover the test amount.
+
+```shell
+RPC_URL_1=<url> just test-integration
+
+RPC_URL_1=<url> forge test --match-path 'test/integration/*' -vvv
+```

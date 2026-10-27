@@ -6,15 +6,9 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Test} from "forge-std/Test.sol";
 
 import {HOODI_CHAIN_ID, LidoAddresses, MAINNET_CHAIN_ID, lidoAddresses} from "script/LidoAddresses.sol";
-import {IStETH} from "src/interfaces/IStETH.sol";
 import {Wrapgate} from "src/wrapgate/Wrapgate.sol";
 import {WrapgateFactory} from "src/wrapgate/WrapgateFactory.sol";
-
-/// @notice The stETH functions the fork tests call beyond `IStETH`.
-interface IStETHFork is IStETH {
-    function submit(address referral_) external payable returns (uint256);
-    function getSharesByPooledEth(uint256 ethAmount_) external view returns (uint256);
-}
+import {IStETHFork} from "test/interfaces/IStETHFork.sol";
 
 /**
  * @notice Shared body of the fork tests. One concrete contract per chain names its chain id. The tests run against the
