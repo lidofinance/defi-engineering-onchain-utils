@@ -6,24 +6,24 @@ Easy Track pays the allowed recipients of a program in stETH. The program's `Top
 
 Some recipients cannot account for a rebasing balance and need their rewards as wstETH. Any institutional recipient can have this limitation, so wstETH payouts have to be a general capability.
 
-Without such a path the payout runs through a multisig: pull stETH from the treasury, wrap it, send the wstETH to the recipient. A multisig transfer bypasses Easy Track, so token holders cannot object to it, and every recipient costs one manual operation per payout.
+Without a wstETH path through Easy Track the payout runs through a multisig that wraps the stETH and sends the wstETH to the recipient. A multisig transfer bypasses Easy Track, so token holders cannot object to it, and every recipient costs one manual operation per payout.
 
 Paying wstETH through Easy Track directly needs a wstETH registry and limit, a top-up factory for them, a Finance permission for wstETH and a DAO vote. The treasury's wstETH balance then has to be refilled by further votes.
 
-Wrapgate takes the conversion out of Easy Track. The deployed Easy Track contracts, the program registry, its limit and the Finance permission stay as they are.
+Wrapgate moves the conversion out of Easy Track. The deployed Easy Track contracts, the program registry, its limit and the Finance permission stay as they are.
 
 ### General requirements
 
 1. A wstETH payout is an ordinary stETH top-up motion to an allowed recipient. Easy Track, the registry, the limit and the Finance permission are unchanged.
 2. The recipient receives wstETH for every stETH share paid out. No dust stays behind.
-3. Each recipient has one adapter. Its address derives from the recipient address, is computable before deployment and is verifiable with one view call.
+3. Each recipient has one Wrapgate. Its address derives from the recipient address, is computable before deployment and is verifiable with one view call.
 4. Wrapping is permissionless.
-5. Every asset held by an adapter is recoverable to the DAO treasury, and only the DAO can trigger the recovery.
-6. The adapter has no owner, no setters and no upgrade path.
+5. Every asset held by a Wrapgate is recoverable to the DAO treasury, and only the DAO can trigger the recovery.
+6. A Wrapgate has no owner, no setters and no upgrade path.
 
 ## Proposed solution
 
-`Wrapgate` wraps stETH into wstETH for one recipient. The trusted caller adds it to the program registry with the usual add-recipient motion. Top-up motions pay stETH to the Wrapgate like any other recipient. After enactment anyone calls `wrapAndForward()`. The Wrapgate wraps its whole stETH balance into wstETH and transfers the wstETH to the recipient address fixed at deployment.
+`Wrapgate` wraps stETH into wstETH for one recipient. The trusted caller adds it to the program registry with an add-recipient motion. Top-up motions pay stETH to the Wrapgate like any other recipient. After enactment anyone calls `wrapAndForward()`. The Wrapgate wraps its whole stETH balance into wstETH and transfers the wstETH to the recipient address fixed at deployment.
 
 `WrapgateFactory` deploys Wrapgates with CREATE2. The constructor arguments are part of the init code, so the address of a recipient's Wrapgate is known before deployment, and one call to `computeAddress` confirms that the address in a motion is the Wrapgate of that recipient.
 
@@ -32,9 +32,9 @@ Both contracts inherit `AssetRecoverer`, which gives the DAO Voting contract a r
 ### New contracts
 
 - `Wrapgate`: one per recipient. Holds stETH between enactment and wrap. `wrapAndForward()` wraps every share held and forwards the wstETH to `RECIPIENT`. `recoverStETHShares()` returns every share to `TREASURY`. Inherits `AssetRecoverer`.
-- `WrapgateFactory`: one per chain. `deploy(recipient)` creates the Wrapgate at the address `computeAddress(recipient)` returns. Inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury as well.
-- `AssetRecoverer`: abstract base in `src/common`. `RECOVER_ASSETS_ROLE`, the immutable `TREASURY`, `recoverERC20` and `recoverEther`. Shared with later utilities of this repository.
-- `IStETH` and `IWstETH`: the stETH share functions and the wstETH wrap function the utilities call, on top of `IERC20`.
+- `WrapgateFactory`: a single deployment. `deploy(recipient)` creates the Wrapgate at the address `computeAddress(recipient)` returns. Inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury as well.
+- `AssetRecoverer`: abstract base in `src/common`. It defines `RECOVER_ASSETS_ROLE`, the immutable `TREASURY`, `recoverERC20` and `recoverEther`.
+- `IStETH` and `IWstETH`: `IERC20` plus the stETH share functions and the wstETH `wrap` that `Wrapgate` calls.
 
 ### Existing infrastructure
 
@@ -43,13 +43,13 @@ Both contracts inherit `AssetRecoverer`, which gives the DAO Voting contract a r
 - Aragon Voting: executes DAO votes. Admin of `RECOVER_ASSETS_ROLE` and its only holder at deployment, on every Wrapgate and on the factory.
 - Aragon Agent: the DAO treasury. `TREASURY` of every Wrapgate and of the factory, destination of every recovery.
 - Trusted caller of the program's factories, the Rewards Share committee multisig on mainnet: creates the add-recipient and top-up motions. It holds no role on a Wrapgate.
-- stETH and wstETH of the chain.
+- stETH and wstETH: the token Finance pays and the token the recipient receives.
 
 ## In-depth design
 
 ### Payout flow
 
-1. The trusted caller deploys the Wrapgate for the recipient through the factory. `WrapgateDeployed` records the Wrapgate and the recipient on chain.
+1. The Wrapgate for the recipient is deployed through the factory. Anyone may deploy it. `WrapgateDeployed` records the Wrapgate and the recipient on chain.
 2. The trusted caller creates an add-recipient motion for the Wrapgate address. The calldata is `abi.encode(address recipient, string title)` and the title names the recipient and says wstETH. After the objection period the motion is enacted and the registry lists the Wrapgate.
 3. Top-up motions list the Wrapgate with a stETH amount. Enactment books the total against the program limit and Finance transfers the stETH.
 4. Anyone calls `wrapAndForward()`. The Wrapgate wraps every stETH share it holds and transfers the minted wstETH to the recipient.
@@ -77,9 +77,9 @@ amount = getPooledEthBySharesRoundUp(shares) = ceil(shares × E / S)
 
 It approves `amount` to wstETH and calls `wrap(amount)`. wstETH mints `getSharesByPooledEth(amount) = floor(amount × S / E)` wstETH to the Wrapgate and pulls `amount` stETH with `transferFrom`, which stETH converts to the same `floor(amount × S / E)` shares.
 
-With `E ≥ S` the amount is at least `shares × E / S`, so the minted count is at least `shares`. A count above `shares` exceeds the share balance and the pull reverts inside stETH with `BALANCE_EXCEEDED`. A successful call therefore wraps exactly `shares` and mints exactly `shares` wstETH, at any share rate at or above one and for any share count from one up. The Wrapgate holds zero shares after the call and the recipient holds `shares` more wstETH.
+The amount is at least `shares × E / S`, so the minted count is at least `shares` at any share rate. A count above `shares` exceeds the share balance and the pull reverts inside stETH with `BALANCE_EXCEEDED`, so a call that succeeds wraps exactly `shares` and mints exactly `shares` wstETH. With `E ≥ S` the round-up adds less than one share to the count, so it is exactly `shares` and the call succeeds for any share count from one up. The Wrapgate holds zero shares after the call and the recipient holds `shares` more wstETH.
 
-`WrappedAndForwarded(amount, shares)` is emitted before the approve, the wrap and the transfer, with `shares` as the wstETH amount. The identity above is what makes the value known in advance.
+`WrappedAndForwarded(amount, shares)` is emitted before the approve, the wrap and the transfer, with `shares` as the wstETH amount. The identity above makes the value known in advance.
 
 ### Deterministic addresses
 
@@ -90,16 +90,18 @@ initCodeHash = keccak256(type(Wrapgate).creationCode ++ abi.encode(STETH, WSTETH
 address      = keccak256(0xff ++ factory ++ bytes32(0) ++ initCodeHash)[12:]
 ```
 
-Every recipient has exactly one address. `computeAddress` rejects a zero recipient as `deploy` does, so every address it returns is deployable. A second `deploy` with the same arguments reverts with `AlreadyDeployed`. The factory keeps no storage. The `WrapgateDeployed` log and `computeAddress` are the record.
+Every recipient has exactly one address. `computeAddress` rejects a zero recipient as `deploy` does, so every address it returns is deployable. A second `deploy` with the same arguments reverts with `AlreadyDeployed`. The factory keeps no record of its deployments. The `WrapgateDeployed` log and `computeAddress` are the record.
 
-The address commits to the recipient. A reviewer confirms the address in a motion with one call to `computeAddress(recipient)` on the factory recorded in the README. The factory address itself comes from that record. A lookalike factory with another admin or treasury produces addresses that pass every other check while its roles or its recoveries belong to a stranger. The deployment script refuses a factory whose tokens, admin or treasury differ from the chain's Lido addresses.
+The salt is zero because the init code hash already carries everything that distinguishes one Wrapgate from another. A salt derived from the recipient encodes the same value a second time and distinguishes nothing more.
+
+Whoever reviews a motion confirms its address with one call to `computeAddress(recipient)` on the factory recorded in the README. The factory address itself comes from that record. A lookalike factory with another admin or treasury deploys Wrapgates that pass every other check while their roles or their recoveries belong to a stranger. The deployment script refuses a factory whose tokens, admin or treasury differ from the Lido addresses.
 
 ### Asset recovery
 
-`AssetRecoverer` is the only access control in the repository. Its constructor grants `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` to the admin, the DAO Voting contract on mainnet. The admin grants `RECOVER_ASSETS_ROLE` to further accounts through `grantRole`. Every recovery sends to `TREASURY`, the Agent on mainnet.
+`AssetRecoverer` holds the only privileged functions of the two contracts. Its constructor grants `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` to the admin, the DAO Voting contract on mainnet. The admin can grant `RECOVER_ASSETS_ROLE` to further accounts through `grantRole`. Every recovery sends to `TREASURY`, the Agent on mainnet.
 
 - `recoverERC20(token, amount)` transfers `amount` of any ERC20 token.
-- `recoverEther()` transfers the whole ether balance. The contracts have no `receive` and no `fallback`, so ether reaches them only through a transfer to the address before deployment or a forced send.
+- `recoverEther()` transfers the whole ether balance. The contracts have no `receive` and no `fallback`, so ether reaches them only by a transfer to the address before deployment or by a path that skips the call, such as `selfdestruct` from another contract.
 - `recoverStETHShares()` on a Wrapgate transfers every stETH share. It takes no amount, so it stays exact across rebases and at any share rate.
 
 Every function that moves assets is `nonReentrant` through `ReentrancyGuardTransient`, and every event is emitted before the external calls of its function.
@@ -110,17 +112,17 @@ Every parameter is an immutable set in the constructor.
 
 | Contract          | Immutable         | Value                                                               |
 | ----------------- | ----------------- | ------------------------------------------------------------------- |
-| `Wrapgate`        | `STETH`           | stETH token of the chain                                            |
-| `Wrapgate`        | `WSTETH`          | wstETH token of the chain                                           |
+| `Wrapgate`        | `STETH`           | stETH token                                                         |
+| `Wrapgate`        | `WSTETH`          | wstETH token                                                        |
 | `Wrapgate`        | `RECIPIENT`       | Address that receives the wstETH                                    |
-| `Wrapgate`        | `TREASURY`        | Aragon Agent of the chain, destination of recoveries                |
+| `Wrapgate`        | `TREASURY`        | Aragon Agent, destination of recoveries                             |
 | `WrapgateFactory` | `STETH`, `WSTETH` | Tokens passed to every Wrapgate                                     |
-| `WrapgateFactory` | `ADMIN`           | Aragon Voting of the chain, passed to every Wrapgate                |
-| `WrapgateFactory` | `TREASURY`        | Aragon Agent of the chain, passed to every Wrapgate                 |
+| `WrapgateFactory` | `ADMIN`           | Aragon Voting, passed to every Wrapgate                             |
+| `WrapgateFactory` | `TREASURY`        | Aragon Agent, passed to every Wrapgate                              |
 
 The role id is the constant `RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE")` on both contracts. The admin is held as a role, readable through `getRoleMembers(DEFAULT_ADMIN_ROLE)`.
 
-Lido addresses per chain, as recorded in `script/LidoAddresses.sol`:
+Lido addresses on mainnet and Hoodi, as recorded in `script/LidoAddresses.sol`:
 
 | Chain   | stETH                                        | wstETH                                       | Voting                                       | Agent                                        |
 | ------- | -------------------------------------------- | -------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
@@ -145,21 +147,21 @@ Rewards Share stETH program on mainnet:
 | Aragon Agent, `TREASURY`         | none                                                                                | Receives every recovery.                                                                                                    |
 | Trusted caller, the committee multisig | none                                                                                | Creates the add-recipient and top-up motions through the program factories.                                                 |
 | Recipient                        | none                                                                                | Receives wstETH at `RECIPIENT`.                                                              |
-| Anyone                           | none                                                                                | `wrapAndForward()` on a Wrapgate, `deploy` and `computeAddress` on the factory.              |
+| Anyone                           | none                                                                                | Calls `wrapAndForward()` on a Wrapgate, `deploy` and `computeAddress` on the factory.        |
 
-The trusted caller holds no role on a Wrapgate or on the factory, so a payout that passed its objection period is reversible only by a DAO vote. The DAO can grant `RECOVER_ASSETS_ROLE` to further accounts by vote.
+The trusted caller holds no role on a Wrapgate or on the factory, so a payout that passed its objection period is reversible only by a DAO vote.
 
-The DAO vote, the Agent, the trusted caller and the Lido core contracts are trusted. The design addresses what the new code and its operation control.
+The DAO vote, the Agent, the trusted caller and the Lido core contracts are trusted.
 
 ### Controls
 
-- Objection period. The payout is a top-up motion. During its objection period the trusted caller, as the motion creator, cancels it with `cancelMotion` and LDO holders object with `objectToMotion`. This is the control that stops a payout, see Enactment is final.
-- Asset recovery. Available by DAO vote at all times. `recoverStETHShares()` returns stETH that has not been wrapped yet. `recoverERC20` and `recoverEther` return every other asset.
+- Objection period. The payout is a top-up motion. During its objection period the trusted caller, as the motion creator, can cancel it with `cancelMotion`, and LDO holders can object with `objectToMotion`. This is the control that stops a payout, see Enactment is final.
+- Asset recovery. A DAO vote returns stETH that has not been wrapped yet through `recoverStETHShares()`, and every other asset through `recoverERC20` and `recoverEther`.
 
 ### Deployment
 
-1. Deploy `WrapgateFactory` with the chain's stETH, wstETH, Voting and Agent. `DeployWrapgateFactory.s.sol` takes them from `script/LidoAddresses.sol` for the chain it runs on. Record the address in the deployments table of the README.
-2. Deploy a Wrapgate per recipient. `DeployWrapgate.s.sol` takes the factory, the recipient and the motion title from the environment, checks the factory against the chain's Lido addresses, deploys when the computed address holds no code and prints the add-recipient calldata. The same command on a deployed Wrapgate skips the broadcast and prints the calldata again.
+1. Deploy `WrapgateFactory` with `DeployWrapgateFactory.s.sol`, which takes stETH, wstETH, Voting and Agent from `script/LidoAddresses.sol`. Record the address in the deployments table of the README.
+2. Deploy a Wrapgate per recipient with `DeployWrapgate.s.sol`, which prints the add-recipient calldata. Run on a deployed Wrapgate, it skips the broadcast and prints the calldata again. See Scripts for what it checks.
 3. Create the add-recipient motion with that calldata.
 4. Top-up motions and `wrapAndForward()` follow.
 
@@ -167,23 +169,23 @@ Deploy before the add-recipient motion, so the checklist below reads the deploye
 
 #### Trusted caller checklist for an add-recipient motion
 
-Run every check against the factory address recorded in the README, never against one taken from the recipient or from an event.
+Take the factory address from the README and run every check against it. A factory address supplied by the recipient or read from an event proves nothing, see Deterministic addresses.
 
 - The address in the motion equals `computeAddress(recipient)` on the recorded factory.
 - The Wrapgate is deployed: the address holds code, `RECIPIENT()` returns the recipient and `getRoleMembers(RECOVER_ASSETS_ROLE)` is the Voting contract only.
 - The recipient is not the factory address.
-- The recipient address was confirmed through the usual channel.
+- The recipient address was confirmed directly with the recipient.
 - The motion title names the recipient and says wstETH.
 
 ## Important considerations
 
 ### Enactment is final
 
-Once a top-up motion is enacted the stETH sits on the Wrapgate and `wrapAndForward()` is open to anyone, the recipient included. Pulling the stETH back takes a DAO vote, and a call to `wrapAndForward()` in the meantime completes the payout, so an enacted payout is final in practice. The control is the objection period of the top-up motion, where the trusted caller cancels with `cancelMotion` and LDO holders object with `objectToMotion`. `enactMotion` is permissionless as well, so the enactor can bundle it with `wrapAndForward()` in one transaction and leave no stETH waiting on the Wrapgate.
+Once a top-up motion is enacted the stETH sits on the Wrapgate and `wrapAndForward()` is open to anyone, the recipient included. Pulling the stETH back takes a DAO vote, and a call to `wrapAndForward()` in the meantime completes the payout, so an enacted payout is final in practice. The place to stop a payout is the objection period of the top-up motion, see Controls. `enactMotion` is permissionless as well, so the enactor can bundle it with `wrapAndForward()` in one transaction and leave no stETH waiting on the Wrapgate.
 
 ### Share rate below one
 
-The identity in Share arithmetic needs `E ≥ S`. At a share rate below one, never seen on mainnet, the round-up amount can map to one share more than held for some share counts, and `wrapAndForward()` reverts inside stETH with `BALANCE_EXCEEDED`. The shares stay in the Wrapgate and `recoverStETHShares()` returns them at any rate.
+The identity in Share arithmetic needs `E ≥ S`. At a share rate below one, never seen on mainnet, the round-up amount can map to more shares than held for some share counts, and `wrapAndForward()` reverts inside stETH with `BALANCE_EXCEEDED`. The shares stay in the Wrapgate and `recoverStETHShares()` returns them at any rate.
 
 ### Amount-based stETH recovery
 
@@ -191,7 +193,7 @@ The identity in Share arithmetic needs `E ≥ S`. At a share rate below one, nev
 
 ### Pre-funded addresses
 
-A CREATE2 deployment to an address that holds stETH or ether and no code succeeds. stETH sent to a computed address before deployment is reachable once the Wrapgate is deployed for that recipient. Deploy before the add-recipient motion anyway, so the checklist can read the contract.
+A CREATE2 deployment to an address that holds stETH or ether and no code succeeds. stETH that reaches a computed address before deployment waits there, and once the Wrapgate for that recipient is deployed `wrapAndForward()` forwards it like any other balance. Deploy before the add-recipient motion anyway, so the checklist can read the contract.
 
 ### Stray wstETH
 
@@ -211,7 +213,7 @@ A CREATE2 deployment to an address that holds stETH or ether and no code succeed
 
 - `wrap(uint256 stETHAmount) → uint256`: mints the share value of the amount to the caller and pulls the amount of stETH. Requires a non-zero amount and a sufficient allowance.
 
-**Easy Track**, consumed by operators:
+**Easy Track**, reached through the trusted caller's motions:
 
 - `AddAllowedRecipient.createEVMScript` decodes `abi.encode(address recipient, string title)`, and the registry's `addRecipient(address, string)` keys the recipient by address.
 - `TopUpAllowedRecipients` pays each recipient through `Finance.newImmediatePayment(token, recipient, amount, reference)`, a stETH transfer of an amount.
@@ -222,7 +224,7 @@ A CREATE2 deployment to an address that holds stETH or ether and no code succeed
 | ---------------------- | ------- | ------------------------------------------------------------------------------------------ |
 | solc                   | 0.8.37  | `via_ir`, optimizer at 20 000 runs                                                         |
 | EVM version            | `osaka` | Pinned so the Wrapgate init code embedded in the factory stays fixed across forge releases |
-| Foundry                | 1.8.3   | Pinned in CI                                                                               |
+| Foundry                | 1.8.3   | Build and deployment scripts                                                               |
 | OpenZeppelin Contracts | 5.6.1   | `AccessControlEnumerable`, `ReentrancyGuardTransient`, `SafeERC20`, `Address`              |
 | forge-std              | 1.17.0  | Deployment scripts                                                                         |
 
@@ -240,7 +242,7 @@ bytes32 public constant RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE");
 
 #### Immutables
 
-- `TREASURY`: destination of recovered assets. The Lido DAO Agent on mainnet.
+- `TREASURY`: destination of recovered assets, the Lido DAO Agent on mainnet.
 
 #### `constructor`
 
@@ -248,7 +250,7 @@ bytes32 public constant RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE");
 constructor(address admin_, address treasury_)
 ```
 
-- `admin_` and `treasury_` non-zero, reverts `ZeroAddress`.
+- Reverts `ZeroAddress` when `admin_` or `treasury_` is zero.
 - Stores `TREASURY` and grants `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` to `admin_`, the Lido DAO Voting contract on mainnet.
 
 #### `recoverERC20`
@@ -257,7 +259,7 @@ constructor(address admin_, address treasury_)
 function recoverERC20(address token_, uint256 amount_) external nonReentrant onlyRole(RECOVER_ASSETS_ROLE)
 ```
 
-Reverts `ZeroAmount` when `amount_` is zero. Emits `ERC20Recovered(token_, amount_)`, then `safeTransfer` of `amount_` to `TREASURY`. For stETH the amount maps to shares at execution time, see Amount-based stETH recovery.
+Reverts `ZeroAmount` when `amount_` is zero. Emits `ERC20Recovered(token_, amount_)`, then transfers `amount_` to `TREASURY` with `safeTransfer`. For stETH the amount maps to shares at execution time, see Amount-based stETH recovery.
 
 #### `recoverEther`
 
@@ -265,7 +267,7 @@ Reverts `ZeroAmount` when `amount_` is zero. Emits `ERC20Recovered(token_, amoun
 function recoverEther() external nonReentrant onlyRole(RECOVER_ASSETS_ROLE)
 ```
 
-Reads the ether balance and reverts `NothingToRecover` when it is zero. Emits `EtherRecovered(amount)`, then `sendValue` to `TREASURY`.
+Reads the ether balance and reverts `NothingToRecover` when it is zero. Emits `EtherRecovered(amount)`, then sends it to `TREASURY` with `sendValue`.
 
 #### Events
 
@@ -304,7 +306,7 @@ constructor(address stETH_, address wstETH_, address recipient_, address admin_,
     AssetRecoverer(admin_, treasury_)
 ```
 
-- `stETH_`, `wstETH_` and `recipient_` non-zero, reverts `ZeroAddress`. `admin_` and `treasury_` are validated by the base.
+- Reverts `ZeroAddress` when `stETH_`, `wstETH_` or `recipient_` is zero. The base checks `admin_` and `treasury_`.
 
 #### `wrapAndForward`
 
@@ -312,7 +314,7 @@ constructor(address stETH_, address wstETH_, address recipient_, address admin_,
 function wrapAndForward() external nonReentrant
 ```
 
-Permissionless. In order:
+Anyone may call it. In order:
 
 1. `shares = STETH.sharesOf(address(this))`. Reverts `NothingToWrap` when zero.
 2. `stETHAmount = STETH.getPooledEthBySharesRoundUp(shares)`.
@@ -346,11 +348,11 @@ event StETHSharesRecovered(uint256 shares);
 error NothingToWrap();
 ```
 
-`ZeroAddress` and `NothingToRecover` come from `AssetRecoverer`. `BALANCE_EXCEEDED` is a stETH reason string, which `wrapAndForward()` hits at a share rate below one.
+`ZeroAddress` and `NothingToRecover` come from `AssetRecoverer`. `BALANCE_EXCEEDED` is a stETH reason string, which `wrapAndForward()` can hit at a share rate below one.
 
 ### Contract `WrapgateFactory`
 
-Inherits `AssetRecoverer`. Deploys Wrapgates at addresses derived from their recipient. Keeps no storage.
+Inherits `AssetRecoverer`. Deploys Wrapgates at addresses derived from their recipient. Keeps no record of its deployments.
 
 #### Constants
 
@@ -372,7 +374,7 @@ Every argument that distinguishes a Wrapgate is in its init code, so the salt ca
 constructor(address stETH_, address wstETH_, address admin_, address treasury_) AssetRecoverer(admin_, treasury_)
 ```
 
-- `stETH_`, `wstETH_`, `admin_` and `treasury_` non-zero, reverts `ZeroAddress`.
+- Reverts `ZeroAddress` when any of `stETH_`, `wstETH_`, `admin_` or `treasury_` is zero.
 - The admin is the only holder of the factory's roles.
 
 #### `deploy`
@@ -381,7 +383,7 @@ constructor(address stETH_, address wstETH_, address admin_, address treasury_) 
 function deploy(address recipient_) external returns (address wrapgate)
 ```
 
-Permissionless. Computes the address with the validation of `computeAddress`. Reverts `AlreadyDeployed(wrapgate)` when the address holds code. Emits `WrapgateDeployed(wrapgate, recipient_)`, then runs `new Wrapgate{salt: SALT}(STETH, WSTETH, recipient_, ADMIN, TREASURY)` and returns the address.
+Anyone may call it. Computes the address as `computeAddress` does, zero check included. Reverts `AlreadyDeployed(wrapgate)` when the address holds code. Emits `WrapgateDeployed(wrapgate, recipient_)`, then runs `new Wrapgate{salt: SALT}(STETH, WSTETH, recipient_, ADMIN, TREASURY)` and returns the address.
 
 #### `computeAddress`
 
@@ -389,7 +391,7 @@ Permissionless. Computes the address with the validation of `computeAddress`. Re
 function computeAddress(address recipient_) external view returns (address)
 ```
 
-- `recipient_` non-zero, reverts `ZeroAddress`.
+- Reverts `ZeroAddress` when `recipient_` is zero.
 - Returns the CREATE2 address per EIP-1014 from `address(this)`, `SALT` and the hash of `type(Wrapgate).creationCode` followed by `abi.encode(STETH, WSTETH, recipient_, ADMIN, TREASURY)`.
 
 #### Events
@@ -408,8 +410,6 @@ error AlreadyDeployed(address wrapgate);
 
 ### Scripts
 
-- `script/LidoAddresses.sol`: `lidoAddresses(chainId)` returns stETH, wstETH, Voting and Agent for mainnet and Hoodi and reverts `UnsupportedChain` on any other chain.
-- `script/wrapgate/DeployWrapgateFactory.s.sol`: deploys `WrapgateFactory` with the addresses of the chain it runs on. The signer comes from the forge flags.
-- `script/wrapgate/DeployWrapgate.s.sol`: reads `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE` from the environment. Reverts `UnexpectedFactory` when the factory's `STETH`, `WSTETH`, `ADMIN` or `TREASURY` differ from the chain's addresses. Asks the factory for `computeAddress`, deploys when the address holds no code, and prints `abi.encode(wrapgate, title)` as the add-recipient calldata.
-
-The README lists each command in its just and forge form.
+- `script/LidoAddresses.sol`: `lidoAddresses(chainId)` returns stETH, wstETH, Voting and Agent for mainnet and Hoodi and reverts `UnsupportedChain` otherwise.
+- `script/wrapgate/DeployWrapgateFactory.s.sol`: deploys `WrapgateFactory` with the Lido addresses, mainnet or Hoodi. The signer comes from the forge flags.
+- `script/wrapgate/DeployWrapgate.s.sol`: reads `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE` from the environment. Reverts `UnexpectedFactory` when the factory's `STETH`, `WSTETH`, `ADMIN` or `TREASURY` differ from the Lido addresses. Asks the factory for `computeAddress`, deploys when the address holds no code, and prints `abi.encode(wrapgate, title)` as the add-recipient calldata.

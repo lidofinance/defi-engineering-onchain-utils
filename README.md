@@ -6,20 +6,20 @@ A hub for small standalone onchain code: utilities, adapters and helpers around 
 
 - [Wrapgate](src/wrapgate/README.md): receives Easy Track stETH top-ups and forwards them as wstETH to a fixed recipient.
 
-Code shared between utilities lives in `src/common`, the asset recovery base, and `src/interfaces`, the Lido token interfaces.
+Code shared between utilities lives in `src/common`, the asset recovery base, and `src/interfaces`, the Lido token interfaces. Each utility's specification and audit scope live under `docs/<utility>`, for example [docs/wrapgate](docs/wrapgate/).
 
 ## Development
 
 Requires [Foundry](https://getfoundry.sh). [just](https://github.com/casey/just) is optional, every recipe is one forge command and both forms are listed. Dependencies are git submodules, so clone with `--recurse-submodules` or run `git submodule update --init` after cloning.
 
-Chains are identified by chain id everywhere: `1` for mainnet, `560048` for Hoodi. Copy `.env.example` to `.env` and fill `RPC_URL_<chain id>` for each chain you use, the Etherscan key and the default fork chain. forge and just load the file on their own, and each `RPC_URL_<chain id>` doubles as the `--rpc-url` alias of its chain.
+Chains are identified by chain id everywhere: `1` for mainnet, `560048` for Hoodi. Copy `.env.example` to `.env` and fill `RPC_URL_<chain id>` for mainnet, Hoodi or both, the Etherscan key and the default fork chain. forge and just load the file on their own, and each `RPC_URL_<chain id>` doubles as the `--rpc-url` alias of its chain.
 
 | Task | just | forge |
 |---|---|---|
 | Build with contract sizes | `just build` | `forge build --sizes` |
 | Every test suite | `just test` | `forge test` |
 | Unit tests | `just test-unit` | `FOUNDRY_PROFILE=unit forge test` |
-| Fork tests, every chain whose RPC URL is set | `just test-fork` | `FOUNDRY_PROFILE=fork forge test -vvv` |
+| Fork tests on mainnet and Hoodi, each when its RPC URL is set | `just test-fork` | `FOUNDRY_PROFILE=fork forge test -vvv` |
 | Integration tests on a mainnet fork | `just test-integration` | `FOUNDRY_PROFILE=integration forge test -vvv` |
 | Fork tests, then integration tests | `just test-rpc` | the two commands above |
 | Format | `just fmt` | `forge fmt` |
