@@ -36,7 +36,7 @@ contract AssetRecovererTest is Test {
         vm.label(address(assetRecoverer), "assetRecoverer");
     }
 
-    function test_RoleConstant() external view {
+    function test_ExposesRoleConstant() external view {
         assertEq(assetRecoverer.RECOVER_ASSETS_ROLE(), RECOVER_ASSETS_ROLE, "RECOVER_ASSETS_ROLE");
     }
 
@@ -112,15 +112,12 @@ contract AssetRecovererTest is Test {
 
     function test_RevertWhen_RecoverERC20AmountIsZero() external {
         vm.prank(recoverer);
-        vm.expectRevert(AssetRecoverer.NothingToRecover.selector);
+        vm.expectRevert(AssetRecoverer.ZeroAmount.selector);
         assetRecoverer.recoverERC20(address(token), 0);
     }
 
     function test_RecoverERC20SendsToTreasury() external {
         token.mint(address(assetRecoverer), TOKEN_AMOUNT);
-
-        vm.expectEmit(address(assetRecoverer));
-        emit AssetRecoverer.ERC20Recovered(address(token), TOKEN_AMOUNT);
 
         vm.prank(recoverer);
         assetRecoverer.recoverERC20(address(token), TOKEN_AMOUNT);
@@ -129,7 +126,17 @@ contract AssetRecovererTest is Test {
         assertEq(token.balanceOf(address(assetRecoverer)), 0, "assetRecoverer balance");
     }
 
-    function test_RecoverERC20PartialAmountByAdmin() external {
+    function test_RecoverERC20EmitsEvent() external {
+        token.mint(address(assetRecoverer), TOKEN_AMOUNT);
+
+        vm.expectEmit(address(assetRecoverer));
+        emit AssetRecoverer.ERC20Recovered(address(token), TOKEN_AMOUNT);
+
+        vm.prank(recoverer);
+        assetRecoverer.recoverERC20(address(token), TOKEN_AMOUNT);
+    }
+
+    function test_AdminRecoversERC20PartialAmount() external {
         token.mint(address(assetRecoverer), TOKEN_AMOUNT);
 
         vm.prank(admin);
@@ -156,14 +163,21 @@ contract AssetRecovererTest is Test {
     function test_RecoverEtherSendsWholeBalance() external {
         vm.deal(address(assetRecoverer), ETHER_AMOUNT);
 
-        vm.expectEmit(address(assetRecoverer));
-        emit AssetRecoverer.EtherRecovered(ETHER_AMOUNT);
-
         vm.prank(recoverer);
         assetRecoverer.recoverEther();
 
         assertEq(treasury.balance, ETHER_AMOUNT, "treasury balance");
         assertEq(address(assetRecoverer).balance, 0, "assetRecoverer balance");
+    }
+
+    function test_RecoverEtherEmitsEvent() external {
+        vm.deal(address(assetRecoverer), ETHER_AMOUNT);
+
+        vm.expectEmit(address(assetRecoverer));
+        emit AssetRecoverer.EtherRecovered(ETHER_AMOUNT);
+
+        vm.prank(recoverer);
+        assetRecoverer.recoverEther();
     }
 
     function test_AdminRevokesRecoverer() external {

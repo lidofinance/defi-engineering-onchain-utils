@@ -1,0 +1,79 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.8.3
+
+      - name: Show Forge version
+        run: forge --version
+
+      - name: Check formatting
+        run: forge fmt --check
+
+      - name: Build
+        run: forge build --sizes
+
+      - name: Unit tests
+        run: FOUNDRY_PROFILE=unit forge test -vvv
+
+  integration:
+    name: Fork and Integration
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Mainnet only. The Hoodi fork suite skips without RPC_URL_560048 and is run locally before a Hoodi deploy.
+    env:
+      RPC_URL_1: ${{ secrets.RPC_URL_1 }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.8.3
+
+      # Both suites skip without a URL and would pass the job without testing anything.
+      # Secrets are not available to pull requests from forks, so those fail here.
+      - name: Check RPC secret
+        run: ': "${RPC_URL_1:?repository secret is not set}"'
+
+      - name: Fork tests
+        run: FOUNDRY_PROFILE=fork forge test -vvv
+
+      - name: Integration tests
+        run: FOUNDRY_PROFILE=integration forge test -vvv

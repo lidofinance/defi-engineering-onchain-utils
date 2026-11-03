@@ -18,7 +18,7 @@ abstract contract WrapgateForkTest is Test {
     uint256 internal constant STAKE = 16 ether;
     // Odd share count, so the round-up conversion matters
     uint256 internal constant SHARES = 7_777_777_777_777_777_777;
-    // Odd stETH amount for the transfer receipt path Finance uses
+    // Odd stETH amount, paid through `transfer` as Finance does
     uint256 internal constant TOP_UP = 5_555_555_555_555_555_555;
 
     address internal recipient = makeAddr("recipient");
@@ -56,10 +56,6 @@ abstract contract WrapgateForkTest is Test {
         vm.label(address(wrapgate), "wrapgate");
     }
 
-    function testFork_DeployMatchesComputeAddress() external view {
-        assertEq(wrapgateFactory.computeAddress(recipient), address(wrapgate), "computeAddress");
-    }
-
     function testFork_WrapAndForwardSendsAllSharesAsWstETH() external {
         _fundWrapgateWithShares();
 
@@ -70,7 +66,7 @@ abstract contract WrapgateForkTest is Test {
         assertEq(wstETH.balanceOf(recipient), SHARES, "recipient wstETH");
     }
 
-    function testFork_WrapAndForwardAfterTransferReceipt() external {
+    function testFork_WrapAndForwardSendsSharesReceivedByTransfer() external {
         _stake();
 
         uint256 expectedShares = stETH.getSharesByPooledEth(TOP_UP);

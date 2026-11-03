@@ -46,14 +46,14 @@ interface IAllowedRecipientsRegistry {
 contract WrapgateIntegrationTest is Test {
     // Easy Track and the Rewards Share stETH program on mainnet
     address internal constant EASY_TRACK = 0xF0211b7660680B49De1A7E9f25C65660F0a13Fea;
-    address internal constant COMMITTEE = 0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C;
+    address internal constant TRUSTED_CALLER = 0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C;
     address internal constant REGISTRY = 0xdc7300622948a7AdaF339783F6991F9cdDD79776;
     address internal constant ADD_ALLOWED_RECIPIENT = 0x1F809D2cb72a5Ab13778811742050eDa876129b6;
     address internal constant TOP_UP_ALLOWED_RECIPIENTS = 0xbD08f9D6BF1D25Cc7407E4855dF1d46C2043B3Ea;
 
     // Odd stETH amount, so the share conversion rounds, and small against the program budget
     uint256 internal constant TOP_UP = 1_111_111_111_111_111_111;
-    string internal constant TITLE = "Wrapgate fork test partner";
+    string internal constant TITLE = "Wrapgate integration test recipient";
 
     address internal recipient = makeAddr("recipient");
     address internal stranger = makeAddr("stranger");
@@ -87,7 +87,7 @@ contract WrapgateIntegrationTest is Test {
         vm.label(lido.wstETH, "wstETH");
         vm.label(lido.agent, "agent");
         vm.label(EASY_TRACK, "easyTrack");
-        vm.label(COMMITTEE, "committee");
+        vm.label(TRUSTED_CALLER, "trustedCaller");
         vm.label(REGISTRY, "registry");
         vm.label(ADD_ALLOWED_RECIPIENT, "addAllowedRecipient");
         vm.label(TOP_UP_ALLOWED_RECIPIENTS, "topUpAllowedRecipients");
@@ -98,7 +98,7 @@ contract WrapgateIntegrationTest is Test {
     function testFork_RevertWhen_TopUpMotionNamesUnlistedWrapgate() external {
         bytes memory callData = _encodeTopUp(TOP_UP);
 
-        vm.prank(COMMITTEE);
+        vm.prank(TRUSTED_CALLER);
         vm.expectRevert("RECIPIENT_NOT_ALLOWED");
         easyTrack.createMotion(TOP_UP_ALLOWED_RECIPIENTS, callData);
     }
@@ -157,7 +157,7 @@ contract WrapgateIntegrationTest is Test {
     }
 
     function _createMotion(address factory, bytes memory callData) private returns (uint256 motionId) {
-        vm.prank(COMMITTEE);
+        vm.prank(TRUSTED_CALLER);
         motionId = easyTrack.createMotion(factory, callData);
     }
 

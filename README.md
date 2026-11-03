@@ -4,7 +4,7 @@ A hub for small standalone onchain code: utilities, adapters and helpers around 
 
 ## Utilities
 
-- [Wrapgate](src/wrapgate/README.md): per-partner stETH recipient for Easy Track payouts that forwards wstETH.
+- [Wrapgate](src/wrapgate/README.md): receives Easy Track stETH top-ups and forwards them as wstETH to a fixed recipient.
 
 Code shared between utilities lives in `src/common`, the asset recovery base, and `src/interfaces`, the Lido token interfaces.
 
@@ -17,11 +17,16 @@ Chains are identified by chain id everywhere: `1` for mainnet, `560048` for Hood
 | Task | just | forge |
 |---|---|---|
 | Build with contract sizes | `just build` | `forge build --sizes` |
-| Unit tests | `just test` | `forge test --match-path 'test/unit/*'` |
-| Fork tests, every chain whose RPC URL is set | `just test-fork` | `forge test --match-path 'test/fork/*' -vvv` |
+| Every test suite | `just test` | `forge test` |
+| Unit tests | `just test-unit` | `FOUNDRY_PROFILE=unit forge test` |
+| Fork tests, every chain whose RPC URL is set | `just test-fork` | `FOUNDRY_PROFILE=fork forge test -vvv` |
+| Integration tests on a mainnet fork | `just test-integration` | `FOUNDRY_PROFILE=integration forge test -vvv` |
+| Fork tests, then integration tests | `just test-rpc` | the two commands above |
 | Format | `just fmt` | `forge fmt` |
 | Format and lint check | `just check` | `forge fmt --check && forge lint` |
 | Local anvil fork of `CHAIN_ID`, Hoodi by default | `just make-fork` | `anvil --fork-url $RPC_URL_560048 --port 8545 --auto-impersonate` |
 | Local anvil fork of mainnet | `just make-fork 1` | `anvil --fork-url $RPC_URL_1 --port 8545 --auto-impersonate` |
 
 `just` alone builds and runs the unit tests. Deployment commands are documented with each utility.
+
+Each suite is a Foundry profile selected with `FOUNDRY_PROFILE`, a bare `forge test` runs all of them. The Tests workflow has two jobs. The unit job checks formatting, builds and runs the unit suite. The integration job runs the mainnet fork suite and the integration suite with the `RPC_URL_1` repository secret and fails when it is missing, so a skipped suite never passes unnoticed. The Hoodi fork suite is a local check before a Hoodi deploy, run with `RPC_URL_560048` set.

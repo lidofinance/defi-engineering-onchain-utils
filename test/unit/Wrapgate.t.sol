@@ -29,7 +29,7 @@ contract WrapgateTest is Test {
     // Odd share count, so the round-up conversion matters
     uint256 internal constant SHARES = 7_777_777_777_777_777_777;
     uint256 internal constant ONE_SHARE = 1;
-    // Odd stETH amount for the transfer receipt path Finance uses
+    // Odd stETH amount, paid through `transfer` as Finance does
     uint256 internal constant TOP_UP = 5_555_555_555_555_555_555;
     uint256 internal constant STRAY_WSTETH = 0.5 ether;
     uint256 internal constant TOKEN_AMOUNT = 123 ether;
@@ -89,18 +89,31 @@ contract WrapgateTest is Test {
     function test_WrapAndForwardSendsAllSharesAsWstETH() external {
         stETH.mintShares(address(wrapgate), SHARES);
 
+        wrapgate.wrapAndForward();
+
+        _assertAllSharesForwarded(SHARES);
+    }
+
+    function test_WrapAndForwardEmitsEvent() external {
+        stETH.mintShares(address(wrapgate), SHARES);
+
         uint256 stETHAmount = stETH.getPooledEthBySharesRoundUp(SHARES);
 
         vm.expectEmit(address(wrapgate));
         emit Wrapgate.WrappedAndForwarded(stETHAmount, SHARES);
 
         wrapgate.wrapAndForward();
+    }
 
-        _assertAllSharesForwarded(SHARES);
+    function test_WrapAndForwardLeavesNoAllowance() external {
+        stETH.mintShares(address(wrapgate), SHARES);
+
+        wrapgate.wrapAndForward();
+
         assertEq(stETH.allowance(address(wrapgate), address(wstETH)), 0, "allowance");
     }
 
-    function test_WrapAndForwardOneShare() external {
+    function test_WrapAndForwardSendsOneShare() external {
         stETH.mintShares(address(wrapgate), ONE_SHARE);
 
         wrapgate.wrapAndForward();
@@ -108,7 +121,7 @@ contract WrapgateTest is Test {
         _assertAllSharesForwarded(ONE_SHARE);
     }
 
-    function test_WrapAndForwardAfterTransferReceipt() external {
+    function test_WrapAndForwardSendsSharesReceivedByTransfer() external {
         stETH.mintShares(treasury, SHARES);
 
         uint256 expectedShares = stETH.getSharesByPooledEth(TOP_UP);
@@ -122,7 +135,7 @@ contract WrapgateTest is Test {
         assertEq(stETH.sharesOf(treasury), SHARES - expectedShares, "treasury shares");
     }
 
-    function test_WrapAndForwardAfterPositiveRebase() external {
+    function test_WrapAndForwardSendsAllSharesAfterPositiveRebase() external {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(POOLED_ETHER_AFTER_POSITIVE_REBASE);
 
@@ -131,7 +144,7 @@ contract WrapgateTest is Test {
         _assertAllSharesForwarded(SHARES);
     }
 
-    function test_WrapAndForwardAfterNegativeRebase() external {
+    function test_WrapAndForwardSendsAllSharesAfterNegativeRebase() external {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(POOLED_ETHER_AFTER_NEGATIVE_REBASE);
 
@@ -140,7 +153,7 @@ contract WrapgateTest is Test {
         _assertAllSharesForwarded(SHARES);
     }
 
-    function test_WrapAndForwardAtShareRateOne() external {
+    function test_WrapAndForwardSendsAllSharesAtShareRateOne() external {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(stETH.totalShares());
 
@@ -180,11 +193,6 @@ contract WrapgateTest is Test {
         stETH.mintShares(address(wrapgate), SHARES);
         wstETH.mint(address(wrapgate), STRAY_WSTETH);
 
-        uint256 stETHAmount = stETH.getPooledEthBySharesRoundUp(SHARES);
-
-        vm.expectEmit(address(wrapgate));
-        emit Wrapgate.WrappedAndForwarded(stETHAmount, SHARES);
-
         wrapgate.wrapAndForward();
 
         assertEq(stETH.sharesOf(address(wrapgate)), 0, "wrapgate shares");
@@ -221,16 +229,23 @@ contract WrapgateTest is Test {
     function test_RecoverStETHSharesSendsAllSharesToTreasury() external {
         stETH.mintShares(address(wrapgate), SHARES);
 
-        vm.expectEmit(address(wrapgate));
-        emit Wrapgate.StETHSharesRecovered(SHARES);
-
         vm.prank(admin);
         wrapgate.recoverStETHShares();
 
         _assertAllSharesRecovered();
     }
 
-    function test_RecoverStETHSharesAfterPositiveRebase() external {
+    function test_RecoverStETHSharesEmitsEvent() external {
+        stETH.mintShares(address(wrapgate), SHARES);
+
+        vm.expectEmit(address(wrapgate));
+        emit Wrapgate.StETHSharesRecovered(SHARES);
+
+        vm.prank(admin);
+        wrapgate.recoverStETHShares();
+    }
+
+    function test_RecoverStETHSharesSendsAllSharesAfterPositiveRebase() external {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(POOLED_ETHER_AFTER_POSITIVE_REBASE);
 
@@ -240,7 +255,7 @@ contract WrapgateTest is Test {
         _assertAllSharesRecovered();
     }
 
-    function test_RecoverStETHSharesAtShareRateBelowOne() external {
+    function test_RecoverStETHSharesSendsAllSharesAtShareRateBelowOne() external {
         stETH.mintShares(address(wrapgate), SHARES);
         stETH.rebase(POOLED_ETHER_BELOW_RATE_ONE);
 
@@ -296,15 +311,16 @@ contract WrapgateTest is Test {
 
         uint256 staleAmount = stETH.getPooledEthBySharesRoundUp(SHARES);
 
-        stETH.rebase(POOLED_ETHER_AFTER_POSITIVE_REBASE);
-
-        uint256 sharesLeft = SHARES - stETH.getSharesByPooledEth(staleAmount);
+        // A 10% rebase, so the stale amount buys 1/1.1 of the shares and leaves 1/11 behind
+        stETH.rebase(stETH.totalPooledEther() * 11 / 10);
 
         vm.prank(admin);
         wrapgate.recoverERC20(address(stETH), staleAmount);
 
-        assertGt(sharesLeft, 0, "stale amount under-recovers");
-        assertEq(stETH.sharesOf(address(wrapgate)), sharesLeft, "wrapgate shares");
+        uint256 sharesLeft = stETH.sharesOf(address(wrapgate));
+
+        // 1 share rounding on the two conversions
+        assertApproxEqAbs(sharesLeft, SHARES / 11, 1, "wrapgate shares");
         assertEq(stETH.sharesOf(treasury), SHARES - sharesLeft, "treasury shares");
     }
 

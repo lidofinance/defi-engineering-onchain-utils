@@ -12,7 +12,7 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
  * @title AssetRecoverer
  * @notice Role-gated recovery of ERC20 tokens and ether to a treasury.
  * @dev Inherit to give a utility a recovery path. The treasury, the Lido DAO Agent on mainnet, is the only
- *      destination. The admin, the Lido DAO Voting on mainnet, is the only role admin. It holds
+ *      destination. The admin, the Lido DAO Voting contract on mainnet, is the only role admin. It holds
  *      `RECOVER_ASSETS_ROLE` from deployment and grants the role to further accounts through `grantRole`.
  */
 abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTransient {
@@ -30,7 +30,7 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
                               IMMUTABLES
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice Destination of recovered assets. The Lido DAO Agent on mainnet.
+    /// @notice Destination of recovered assets, the Lido DAO Agent on mainnet.
     address public immutable TREASURY;
 
     /*//////////////////////////////////////////////////////////////
@@ -54,6 +54,9 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
     /// @notice Thrown when a required address is zero.
     error ZeroAddress();
 
+    /// @notice Thrown when a required amount is zero.
+    error ZeroAmount();
+
     /// @notice Thrown when a recovery would move nothing.
     error NothingToRecover();
 
@@ -62,8 +65,8 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @param admin_ Receives `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE`. Non-zero.
-     * @param treasury_ Destination of recovered assets. Non-zero.
+     * @param admin_ Address that receives `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE`.
+     * @param treasury_ Destination of recovered assets.
      */
     constructor(address admin_, address treasury_) {
         if (admin_ == address(0) || treasury_ == address(0)) revert ZeroAddress();
@@ -80,13 +83,13 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
 
     /**
      * @notice Transfers `amount_` of `token_` to `TREASURY`.
-     * @dev An stETH amount maps to shares at execution time and can leave dust after a rebase. Utilities that hold
+     * @dev For stETH the amount maps to shares at execution time and can leave dust after a rebase. Utilities that hold
      *      stETH expose a share-based recovery for that reason.
      * @param token_ ERC20 token to recover.
-     * @param amount_ Amount to transfer. Non-zero.
+     * @param amount_ Amount to transfer.
      */
     function recoverERC20(address token_, uint256 amount_) external nonReentrant onlyRole(RECOVER_ASSETS_ROLE) {
-        if (amount_ == 0) revert NothingToRecover();
+        if (amount_ == 0) revert ZeroAmount();
 
         emit ERC20Recovered(token_, amount_);
 

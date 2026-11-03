@@ -74,41 +74,48 @@ contract WrapgateFactoryTest is Test {
         wrapgateFactory.deploy(recipient);
     }
 
-    function test_DeployMatchesComputeAddress() external {
-        address computed = wrapgateFactory.computeAddress(recipient);
+    function test_ComputeAddressMatchesCreate2Formula() external view {
+        assertEq(wrapgateFactory.computeAddress(recipient), _computeCreate2Address(recipient), "computeAddress");
+    }
 
-        // The same CREATE2 inputs through the forge cheatcode, independent of the factory's own formula
-        bytes32 zeroSalt;
-        bytes32 initCodeHash =
-            keccak256(bytes.concat(type(Wrapgate).creationCode, abi.encode(stETH, wstETH, recipient, admin, treasury)));
-        address expected = vm.computeCreate2Address(zeroSalt, initCodeHash, address(wrapgateFactory));
+    function test_DeployReturnsComputedAddress() external {
+        address computed = wrapgateFactory.computeAddress(recipient);
 
         address wrapgate = wrapgateFactory.deploy(recipient);
 
-        assertEq(wrapgate, computed, "computeAddress");
-        assertEq(wrapgate, expected, "create2 address");
-        assertGt(wrapgate.code.length, 0, "code size");
+        assertEq(wrapgate, computed, "deployed address");
     }
 
-    function test_DeployedWrapgateIsConfigured() external {
+    function test_DeployPutsWrapgateAtComputedAddress() external {
+        address computed = wrapgateFactory.computeAddress(recipient);
+
+        wrapgateFactory.deploy(recipient);
+
+        _assertWrapgateCode(computed);
+    }
+
+    function test_DeployIsPermissionless() external {
+        vm.prank(stranger);
+        address wrapgate = wrapgateFactory.deploy(recipient);
+
+        _assertWrapgateCode(wrapgate);
+    }
+
+    function test_DeploySetsWrapgateImmutables() external {
         Wrapgate wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
         assertEq(address(wrapgate.STETH()), stETH, "STETH");
         assertEq(address(wrapgate.WSTETH()), wstETH, "WSTETH");
         assertEq(wrapgate.RECIPIENT(), recipient, "RECIPIENT");
         assertEq(wrapgate.TREASURY(), treasury, "TREASURY");
+    }
+
+    function test_DeploySeedsWrapgateRoles() external {
+        Wrapgate wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
+
         assertTrue(wrapgate.hasRole(wrapgate.DEFAULT_ADMIN_ROLE(), admin), "admin role");
         assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, admin), "admin recoverer");
         assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
-    }
-
-    function test_DeployIsPermissionless() external {
-        address computed = wrapgateFactory.computeAddress(recipient);
-
-        vm.prank(stranger);
-        address wrapgate = wrapgateFactory.deploy(recipient);
-
-        assertEq(wrapgate, computed, "computeAddress");
     }
 
     function test_DeployEmitsEvent() external {
@@ -140,5 +147,22 @@ contract WrapgateFactoryTest is Test {
 
         assertEq(token.balanceOf(treasury), TOKEN_AMOUNT, "treasury balance");
         assertEq(token.balanceOf(address(wrapgateFactory)), 0, "factory balance");
+    }
+
+    /// @dev The same arguments deployed directly give the runtime code the factory must leave behind, immutables
+    ///      included.
+    function _assertWrapgateCode(address wrapgate_) private {
+        Wrapgate directWrapgate = new Wrapgate(stETH, wstETH, recipient, admin, treasury);
+
+        assertEq(wrapgate_.code, address(directWrapgate).code, "runtime code");
+    }
+
+    /// @dev The same CREATE2 inputs through the forge cheatcode, independent of the factory's own formula.
+    function _computeCreate2Address(address recipient_) private view returns (address) {
+        bytes32 zeroSalt;
+        bytes32 initCodeHash = keccak256(
+            bytes.concat(type(Wrapgate).creationCode, abi.encode(stETH, wstETH, recipient_, admin, treasury))
+        );
+        return vm.computeCreate2Address(zeroSalt, initCodeHash, address(wrapgateFactory));
     }
 }

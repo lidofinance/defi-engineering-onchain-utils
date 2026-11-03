@@ -10,9 +10,10 @@ import {WrapgateFactory} from "src/wrapgate/WrapgateFactory.sol";
 /**
  * @title DeployWrapgate
  * @notice Deploys a Wrapgate through a deployed `WrapgateFactory` and prints the add-recipient motion calldata.
- * @dev Env: `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE`. The factory must carry the Lido addresses of the current
- *      chain. The Wrapgate address comes from the deployed factory, never from a local computation. When the Wrapgate
- *      already exists the broadcast is skipped and the calldata is printed again, so the script can be rerun to get it.
+ * @dev Reads `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE` from the environment. The factory must carry the Lido
+ *      addresses of the current chain. The Wrapgate address comes from the deployed factory, never from a local
+ *      computation. When the Wrapgate already exists the broadcast is skipped and the calldata is printed again, so
+ *      the script can be rerun to get it.
  */
 contract DeployWrapgate is Script {
     error UnexpectedFactory(address wrapgateFactory);

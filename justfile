@@ -5,19 +5,30 @@ default_chain_id := env_var_or_default("CHAIN_ID", "560048")
 anvil_rpc_url := "http://127.0.0.1:8545"
 
 # Build with contract sizes, then run the unit tests.
-default: build test
+default: build test-unit
 
 # Compile and print contract sizes.
 build:
     forge build --sizes
 
-# Unit tests. No network needed.
+# Every suite. The fork and integration suites run when their RPC URL is set and skip otherwise.
 test *args:
-    forge test --match-path 'test/unit/*' {{args}}
+    forge test {{args}}
+
+# Unit tests. No network needed.
+test-unit *args:
+    FOUNDRY_PROFILE=unit forge test {{args}}
 
 # Fork tests. A chain runs when RPC_URL_<chain id> is set and skips otherwise.
 test-fork *args:
-    forge test --match-path 'test/fork/*' -vvv {{args}}
+    FOUNDRY_PROFILE=fork forge test -vvv {{args}}
+
+# Integration tests through the deployed Easy Track on a mainnet fork. Run when RPC_URL_1 is set, skip otherwise.
+test-integration *args:
+    FOUNDRY_PROFILE=integration forge test -vvv {{args}}
+
+# Every suite that needs an RPC URL: the fork suites, then the integration suite.
+test-rpc *args: (test-fork args) (test-integration args)
 
 # Format the sources.
 fmt:

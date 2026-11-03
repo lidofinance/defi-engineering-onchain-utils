@@ -10,10 +10,10 @@ import {IWstETH} from "src/interfaces/IWstETH.sol";
 
 /**
  * @title Wrapgate
- * @notice Per-partner stETH recipient that wraps its whole stETH balance into wstETH and forwards it to a fixed
- * address.
- * @dev Deployed through `WrapgateFactory` and added to an Easy Track allowed recipients registry as a plain stETH
- *      recipient. Anyone may call `wrapAndForward` after a top-up. stETH is recovered by shares with
+ * @notice Per-recipient contract that wraps its whole stETH balance into wstETH and forwards the wstETH to
+ *         `RECIPIENT`.
+ * @dev Deployed through `WrapgateFactory` and listed in an Easy Track allowed recipients registry, so top-up
+ *      motions pay it stETH. Anyone may call `wrapAndForward` after a top-up. stETH is recovered by shares with
  *      `recoverStETHShares`, every other asset through `AssetRecoverer`.
  */
 contract Wrapgate is AssetRecoverer {
@@ -30,7 +30,7 @@ contract Wrapgate is AssetRecoverer {
     /// @notice wstETH token.
     IWstETH public immutable WSTETH;
 
-    /// @notice Receiver of the wrapped wstETH.
+    /// @notice Receiver of the wstETH.
     address public immutable RECIPIENT;
 
     /*//////////////////////////////////////////////////////////////
@@ -62,9 +62,9 @@ contract Wrapgate is AssetRecoverer {
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @param stETH_ stETH token. Non-zero.
-     * @param wstETH_ wstETH token. Non-zero.
-     * @param recipient_ Receiver of the wrapped wstETH. Non-zero.
+     * @param stETH_ Address of stETH.
+     * @param wstETH_ Address of wstETH.
+     * @param recipient_ Receiver of the wstETH.
      * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE`, see `AssetRecoverer`.
      * @param treasury_ Destination of recovered assets, see `AssetRecoverer`.
      */
@@ -90,7 +90,7 @@ contract Wrapgate is AssetRecoverer {
 
     /**
      * @notice Wraps the whole stETH balance into wstETH and transfers the wstETH minted to `RECIPIENT`.
-     * @dev Permissionless. The stETH amount is the round-up value of the shares held. wstETH mints the share value
+     * @dev Anyone may call it. The stETH amount is the round-up value of the shares held. wstETH mints the share value
      *      of that amount and stETH moves the same number of shares, so a successful call wraps every share held and
      *      forwards exactly that many wstETH. At a share rate below one, never seen on mainnet, the round-up amount
      *      can map to one share more than held and the call reverts inside stETH with `BALANCE_EXCEEDED`. wstETH
@@ -104,7 +104,6 @@ contract Wrapgate is AssetRecoverer {
 
         emit WrappedAndForwarded(stETHAmount, shares);
 
-        // Force approve the stETH amount for wrapping into wstETH to override any previous allowance.
         STETH.forceApprove(address(WSTETH), stETHAmount);
         uint256 wstETHAmount = WSTETH.wrap(stETHAmount);
         WSTETH.safeTransfer(RECIPIENT, wstETHAmount);
@@ -112,8 +111,8 @@ contract Wrapgate is AssetRecoverer {
 
     /**
      * @notice Transfers every stETH share held to `TREASURY`.
-     * @dev Share based, so the amount needs no pre-computation and the transfer stays exact across rebases and at any
-     *      share rate. `recoverERC20` with an stETH amount maps that amount to shares at execution time instead.
+     * @dev Moves shares rather than an amount, so nothing is pre-computed and the transfer stays exact across rebases
+     *      and at any share rate. `recoverERC20` maps an amount to shares at execution time instead.
      */
     function recoverStETHShares() external nonReentrant onlyRole(RECOVER_ASSETS_ROLE) {
         uint256 shares = STETH.sharesOf(address(this));

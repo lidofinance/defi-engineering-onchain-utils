@@ -8,10 +8,10 @@ import {Wrapgate} from "src/wrapgate/Wrapgate.sol";
 /**
  * @title WrapgateFactory
  * @notice Deploys `Wrapgate` contracts at addresses derived from their recipient.
- * @dev CREATE2 with a zero salt. The constructor arguments are part of the init code, so the init code hash alone
- *      identifies a Wrapgate and its address can be computed before deployment. Every recipient has exactly one
- *      address. The factory keeps no registry. Assets sent to the factory by mistake are recovered to the treasury,
- *      see `AssetRecoverer`.
+ * @dev Deploys with CREATE2 and a zero salt. The constructor arguments are part of the init code, so the init code
+ *      hash alone identifies a Wrapgate and its address can be computed before deployment. Every recipient has
+ *      exactly one address. The factory keeps no registry. Assets sent to the factory by mistake are recovered to the
+ *      treasury, see `AssetRecoverer`.
  */
 contract WrapgateFactory is AssetRecoverer {
     /*//////////////////////////////////////////////////////////////
@@ -41,7 +41,7 @@ contract WrapgateFactory is AssetRecoverer {
     /**
      * @notice Emitted when a Wrapgate is deployed.
      * @param wrapgate Deployed Wrapgate.
-     * @param recipient Receiver of the wrapped wstETH.
+     * @param recipient Receiver of the wstETH.
      */
     event WrapgateDeployed(address indexed wrapgate, address indexed recipient);
 
@@ -57,10 +57,10 @@ contract WrapgateFactory is AssetRecoverer {
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @param stETH_ stETH token. Non-zero.
-     * @param wstETH_ wstETH token. Non-zero.
-     * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE` for the factory and every Wrapgate. Non-zero.
-     * @param treasury_ Destination of recovered assets for the factory and every Wrapgate. Non-zero.
+     * @param stETH_ Address of stETH.
+     * @param wstETH_ Address of wstETH.
+     * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE` for the factory and every Wrapgate.
+     * @param treasury_ Destination of recovered assets for the factory and every Wrapgate.
      */
     constructor(address stETH_, address wstETH_, address admin_, address treasury_) AssetRecoverer(admin_, treasury_) {
         if (stETH_ == address(0) || wstETH_ == address(0) || admin_ == address(0)) revert ZeroAddress();
@@ -76,8 +76,8 @@ contract WrapgateFactory is AssetRecoverer {
 
     /**
      * @notice Deploys the Wrapgate for `recipient_`.
-     * @dev Permissionless. Reverts with `AlreadyDeployed` when the computed address already holds code.
-     * @param recipient_ Receiver of the wrapped wstETH. Non-zero.
+     * @dev Anyone may call it. Reverts with `AlreadyDeployed` when the computed address already holds code.
+     * @param recipient_ Receiver of the wstETH.
      * @return wrapgate Deployed Wrapgate, equal to `computeAddress(recipient_)`.
      */
     function deploy(address recipient_) external returns (address wrapgate) {
@@ -96,7 +96,7 @@ contract WrapgateFactory is AssetRecoverer {
     /**
      * @notice Returns the address of the Wrapgate for `recipient_`, deployed or not.
      * @dev Reverts for a zero recipient, as `deploy` does, so every address returned is deployable.
-     * @param recipient_ Receiver of the wrapped wstETH. Non-zero.
+     * @param recipient_ Receiver of the wstETH.
      */
     function computeAddress(address recipient_) external view returns (address) {
         return _computeAddress(recipient_);

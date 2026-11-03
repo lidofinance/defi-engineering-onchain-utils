@@ -37,3 +37,13 @@ quote_style = "double"
 [etherscan]
 mainnet = {key = "${ETHERSCAN_API_KEY}"}
 hoodi = {key = "${ETHERSCAN_API_KEY}", chain = 560048}
+
+# One profile per test suite, FOUNDRY_PROFILE=unit forge test. A profile inherits everything else from the default.
+[profile.unit]
+match_path = "test/unit/*"
+
+[profile.fork]
+match_path = "test/fork/*"
+
+[profile.integration]
+match_path = "test/integration/*"

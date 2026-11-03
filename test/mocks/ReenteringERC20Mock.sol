@@ -8,7 +8,7 @@ import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 /**
  * @title ReenteringERC20Mock
  * @notice ERC20 whose `transfer` calls the caller back with `reentryCalldata` before moving the tokens, to exercise
- *         the reentrancy guard across functions. A revert of the callback is bubbled. `mint` is test-only.
+ *         the reentrancy guard across functions. A callback revert bubbles up. `mint` is test-only.
  */
 contract ReenteringERC20Mock is ERC20 {
     using Address for address;
