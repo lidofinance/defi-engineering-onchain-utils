@@ -1,6 +1,6 @@
 # Wrapgate. Specification
 
-## Scope
+## Problem Statement
 
 Easy Track pays the allowed recipients of a program in stETH. The program's `TopUpAllowedRecipients` factory validates every recipient against its `AllowedRecipientsRegistry`, books the motion total against the per-period limit in `LimitsChecker` and pays each recipient through Aragon Finance `newImmediatePayment`. This works for recipients who account for stETH rebases on their side.
 
@@ -110,15 +110,15 @@ Every function that moves assets is `nonReentrant` through `ReentrancyGuardTrans
 
 Every parameter is an immutable set in the constructor.
 
-| Contract          | Immutable         | Value                                                               |
-| ----------------- | ----------------- | ------------------------------------------------------------------- |
-| `Wrapgate`        | `STETH`           | stETH token                                                         |
-| `Wrapgate`        | `WSTETH`          | wstETH token                                                        |
-| `Wrapgate`        | `RECIPIENT`       | Address that receives the wstETH                                    |
-| `Wrapgate`        | `TREASURY`        | Aragon Agent, destination of recoveries                             |
-| `WrapgateFactory` | `STETH`, `WSTETH` | Tokens passed to every Wrapgate                                     |
-| `WrapgateFactory` | `ADMIN`           | Aragon Voting, passed to every Wrapgate                             |
-| `WrapgateFactory` | `TREASURY`        | Aragon Agent, passed to every Wrapgate                              |
+| Contract          | Immutable         | Value                                   |
+| ----------------- | ----------------- | --------------------------------------- |
+| `Wrapgate`        | `STETH`           | stETH token                             |
+| `Wrapgate`        | `WSTETH`          | wstETH token                            |
+| `Wrapgate`        | `RECIPIENT`       | Address that receives the wstETH        |
+| `Wrapgate`        | `TREASURY`        | Aragon Agent, destination of recoveries |
+| `WrapgateFactory` | `STETH`, `WSTETH` | Tokens passed to every Wrapgate         |
+| `WrapgateFactory` | `ADMIN`           | Aragon Voting, passed to every Wrapgate |
+| `WrapgateFactory` | `TREASURY`        | Aragon Agent, passed to every Wrapgate  |
 
 The role id is the constant `RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE")` on both contracts. The admin is held as a role, readable through `getRoleMembers(DEFAULT_ADMIN_ROLE)`.
 
@@ -131,23 +131,23 @@ Lido addresses on mainnet and Hoodi, as recorded in `script/LidoAddresses.sol`:
 
 Rewards Share stETH program on mainnet:
 
-| Contract                                           | Address                                      |
-| -------------------------------------------------- | -------------------------------------------- |
+| Contract                                                | Address                                      |
+| ------------------------------------------------------- | -------------------------------------------- |
 | Trusted caller of the factories, the committee multisig | `0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C` |
-| `AllowedRecipientsRegistry`                        | `0xdc7300622948a7AdaF339783F6991F9cdDD79776` |
-| `AddAllowedRecipient`                              | `0x1F809D2cb72a5Ab13778811742050eDa876129b6` |
-| `RemoveAllowedRecipient`                           | `0xd30Dc38EdEfc21875257e8A3123503075226E14B` |
-| `TopUpAllowedRecipients`                           | `0xbD08f9D6BF1D25Cc7407E4855dF1d46C2043B3Ea` |
+| `AllowedRecipientsRegistry`                             | `0xdc7300622948a7AdaF339783F6991F9cdDD79776` |
+| `AddAllowedRecipient`                                   | `0x1F809D2cb72a5Ab13778811742050eDa876129b6` |
+| `RemoveAllowedRecipient`                                | `0xd30Dc38EdEfc21875257e8A3123503075226E14B` |
+| `TopUpAllowedRecipients`                                | `0xbD08f9D6BF1D25Cc7407E4855dF1d46C2043B3Ea` |
 
 ### Roles and authority
 
-| Party                            | Roles held                                                                          | Powers                                                                                                                      |
-| -------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Aragon Voting                    | `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` on every Wrapgate and on the factory | Returns any asset of a Wrapgate or the factory to the treasury. Grants and revokes `RECOVER_ASSETS_ROLE`. Both by DAO vote. |
-| Aragon Agent, `TREASURY`         | none                                                                                | Receives every recovery.                                                                                                    |
+| Party                                  | Roles held                                                                          | Powers                                                                                                                      |
+| -------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Aragon Voting                          | `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` on every Wrapgate and on the factory | Returns any asset of a Wrapgate or the factory to the treasury. Grants and revokes `RECOVER_ASSETS_ROLE`. Both by DAO vote. |
+| Aragon Agent, `TREASURY`               | none                                                                                | Receives every recovery.                                                                                                    |
 | Trusted caller, the committee multisig | none                                                                                | Creates the add-recipient and top-up motions through the program factories.                                                 |
-| Recipient                        | none                                                                                | Receives wstETH at `RECIPIENT`.                                                              |
-| Anyone                           | none                                                                                | Calls `wrapAndForward()` on a Wrapgate, `deploy` and `computeAddress` on the factory.        |
+| Recipient                              | none                                                                                | Receives wstETH at `RECIPIENT`.                                                                                             |
+| Anyone                                 | none                                                                                | Calls `wrapAndForward()` on a Wrapgate, `deploy` and `computeAddress` on the factory.                                       |
 
 The trusted caller holds no role on a Wrapgate or on the factory, so a payout that passed its objection period is reversible only by a DAO vote.
 
