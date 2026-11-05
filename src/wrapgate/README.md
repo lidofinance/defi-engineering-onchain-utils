@@ -6,9 +6,9 @@ Easy Track top-up motions pay allowed recipients in stETH. The registry limit co
 
 ## Contracts
 
-- `Wrapgate`: one per recipient. stETH, wstETH, recipient and treasury are immutables. `wrapAndForward()` wraps the whole stETH balance and transfers the wstETH minted to the recipient. `recoverStETHShares()` moves every stETH share to the treasury. Inherits `AssetRecoverer`.
-- `WrapgateFactory`: deploys Wrapgates with CREATE2 and a zero salt. The constructor arguments are part of the init code, so `computeAddress(recipient)` returns the address before deployment, and it reverts for a zero recipient as `deploy` does. Every recipient has one Wrapgate address. Inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury as well.
-- `AssetRecoverer` in `src/common`: `recoverERC20(token, amount)` and `recoverEther()` send to `TREASURY` and need `RECOVER_ASSETS_ROLE`. The admin holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` and is the only account that can grant the role.
+- `Wrapgate` is deployed once per recipient. stETH, wstETH, recipient and treasury are immutables. `wrapAndForward()` wraps the whole stETH balance and transfers the wstETH minted to the recipient. `recoverStETHShares()` moves every stETH share to the treasury. It inherits `AssetRecoverer`.
+- `WrapgateFactory` deploys Wrapgates with CREATE2 and a zero salt. The constructor arguments are part of the init code, so `computeAddress(recipient)` returns the address before deployment, and it reverts for a zero recipient as `deploy` does. Every recipient has one Wrapgate address. It inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury like those sent to a Wrapgate.
+- `AssetRecoverer` in `src/common` is the base of both. Its `recoverERC20(token, amount)` and `recoverEther()` send to `TREASURY` and need `RECOVER_ASSETS_ROLE`. The admin holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` and is the only account that can grant the role.
 
 ## Flow
 
@@ -22,34 +22,34 @@ Easy Track top-up motions pay allowed recipients in stETH. The registry limit co
 ## Trust and roles
 
 - `TREASURY`, the Lido DAO Agent on mainnet, is the only destination for recovered assets. The DAO Voting contract holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` and is the only role admin.
-- Only the Voting contract holds `RECOVER_ASSETS_ROLE` at deployment, so returning any asset held by a Wrapgate to the treasury, stETH that has not been wrapped yet included, takes a DAO vote. The trusted caller holds no role. A vote can grant it the role.
-- `wrapAndForward()` is permissionless. Once a top-up is enacted anyone can wrap in the next block and recovery takes a vote, so treat enactment as final. The control that works is cancelling the top-up motion during its objection period.
+- The Voting contract and the trusted caller hold `RECOVER_ASSETS_ROLE` on every Wrapgate from deployment, so each of them can return any asset held by a Wrapgate to the treasury, stETH that has not been wrapped yet included. On the factory the Voting contract holds the role alone, and it is the only account that grants or revokes the role anywhere.
+- `wrapAndForward()` is permissionless. Once a top-up is enacted anyone can wrap in the next block, ahead of any recovery, so treat enactment as final. The control that works is cancelling the top-up motion during its objection period.
 - `wrapAndForward()` forwards only the wstETH it mints. Stray wstETH goes to the treasury through `recoverERC20`, like every asset other than stETH.
 - No upgrades, no setters, no owner.
 
 ## Deployments
 
-| Contract | Network | Address |
-|---|---|---|
+| Contract          | Network | Address          |
+| ----------------- | ------- | ---------------- |
 | `WrapgateFactory` | mainnet | not deployed yet |
-| `WrapgateFactory` | Hoodi | not deployed yet |
+| `WrapgateFactory` | Hoodi   | not deployed yet |
 
-Rewards Share stETH program: registry `0xdc7300622948a7AdaF339783F6991F9cdDD79776`, trusted caller `0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C`.
+The Rewards Share stETH program on mainnet has the registry `0xdc7300622948a7AdaF339783F6991F9cdDD79776` and the trusted caller `0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C`. The Sandbox stETH program on Hoodi has the registry `0x7E33f2192c2cEC339493B9193110BC0510d6CBD2` and the trusted caller `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A`. The factory on each chain carries that chain's trusted caller.
 
 ## Trusted caller checklist for an add-recipient motion
 
 Take the factory address from the table above and run every check against it. A factory address supplied by the recipient or read from a `WrapgateDeployed` event proves nothing.
 
 - The address in the motion equals `computeAddress(recipient)` on the recorded factory.
-- The Wrapgate is deployed: the address holds code, `RECIPIENT()` returns the recipient and `getRoleMembers(RECOVER_ASSETS_ROLE)` is the Voting contract only.
+- The Wrapgate is deployed. The address holds code, `RECIPIENT()` returns the recipient and `getRoleMembers(RECOVER_ASSETS_ROLE)` lists the Voting contract and the trusted caller only.
 - The recipient is not the factory address.
 - The recipient address was confirmed directly with the recipient.
 - The motion title names the recipient and says wstETH.
 
 ## Operations
 
-- Call `wrapAndForward()` after each top-up enactment. Anyone may call it, recipients included. `enactMotion` is permissionless as well, so the enactor can bundle both calls in one transaction and leave no stETH waiting on the Wrapgate.
-- To return stETH to the treasury, call `recoverStETHShares()`. It moves every share and takes no amount, so a rebase between signing and execution changes nothing. `recoverERC20(stETH, amount)` converts the amount to shares at execution time: after a positive rebase it leaves shares behind, after a negative one it reverts.
+- Call `wrapAndForward()` after each top-up enactment. Anyone may call it, recipients included. `enactMotion` and `wrapAndForward()` are both permissionless, so the enactor can bundle the two calls in one transaction and leave no stETH waiting on the Wrapgate.
+- To return stETH to the treasury, call `recoverStETHShares()` as the trusted caller or through a DAO vote. It moves every share and takes no amount, so a rebase between signing and execution changes nothing. `recoverERC20(stETH, amount)` converts the amount to shares at execution time, so after a positive rebase it leaves shares behind and after a negative one it reverts.
 - stETH that lands on the computed address before deployment is reachable once the Wrapgate is deployed for that recipient. Deploy first anyway, see the flow.
 
 ## Scripts
@@ -94,7 +94,7 @@ cast send <stETH> "transfer(address,uint256)" <wrapgate> <amount> --rpc-url 5600
 cast send <wrapgate> "wrapAndForward()" --rpc-url 560048 --unlocked --from 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 ```
 
-With the variable pointed at the fork, `just test-fork` runs that chain's suite against it as well.
+With the variable pointed at the fork, `just test-fork` runs that chain's suite against the fork.
 
 ## Fork tests
 

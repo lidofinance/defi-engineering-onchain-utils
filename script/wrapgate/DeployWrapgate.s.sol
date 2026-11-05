@@ -42,11 +42,13 @@ contract DeployWrapgate is Script {
         console.logBytes(abi.encode(wrapgate, title));
     }
 
-    /// @dev A lookalike factory with another admin or treasury hands the roles or the recovered funds to a stranger.
+    /// @dev A lookalike factory with another admin, trusted caller or treasury hands the roles or the recovered funds
+    ///      to a stranger.
     function _checkFactory(WrapgateFactory wrapgateFactory_) private view {
         LidoAddresses memory lido = lidoAddresses(block.chainid);
         bool expected = wrapgateFactory_.STETH() == lido.stETH && wrapgateFactory_.WSTETH() == lido.wstETH
-            && wrapgateFactory_.ADMIN() == lido.voting && wrapgateFactory_.TREASURY() == lido.agent;
+            && wrapgateFactory_.ADMIN() == lido.voting && wrapgateFactory_.TRUSTED_CALLER() == lido.trustedCaller
+            && wrapgateFactory_.TREASURY() == lido.agent;
         if (!expected) revert UnexpectedFactory(address(wrapgateFactory_));
     }
 }

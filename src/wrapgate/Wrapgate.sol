@@ -14,7 +14,8 @@ import {IWstETH} from "src/interfaces/IWstETH.sol";
  *         `RECIPIENT`.
  * @dev Deployed through `WrapgateFactory` and listed in an Easy Track allowed recipients registry, so top-up
  *      motions pay it stETH. Anyone may call `wrapAndForward` after a top-up. stETH is recovered by shares with
- *      `recoverStETHShares`, every other asset through `AssetRecoverer`.
+ *      `recoverStETHShares`, every other asset through `AssetRecoverer`. The admin and the trusted caller of the
+ *      Easy Track factories that pay the Wrapgate hold `RECOVER_ASSETS_ROLE` from deployment.
  */
 contract Wrapgate is AssetRecoverer {
     using SafeERC20 for IStETH;
@@ -66,6 +67,7 @@ contract Wrapgate is AssetRecoverer {
      * @param wstETH_ Address of wstETH.
      * @param recipient_ Receiver of the wstETH.
      * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE`, see `AssetRecoverer`.
+     * @param trustedCaller_ Holder of `RECOVER_ASSETS_ROLE`, the trusted caller of the Easy Track factories.
      * @param treasury_ Destination of recovered assets, see `AssetRecoverer`.
      */
     constructor(
@@ -73,15 +75,18 @@ contract Wrapgate is AssetRecoverer {
         address wstETH_,
         address recipient_,
         address admin_,
+        address trustedCaller_,
         address treasury_
     ) AssetRecoverer(admin_, treasury_) {
-        if (stETH_ == address(0) || wstETH_ == address(0) || recipient_ == address(0)) {
+        if (stETH_ == address(0) || wstETH_ == address(0) || recipient_ == address(0) || trustedCaller_ == address(0)) {
             revert ZeroAddress();
         }
 
         STETH = IStETH(stETH_);
         WSTETH = IWstETH(wstETH_);
         RECIPIENT = recipient_;
+
+        _grantRole(RECOVER_ASSETS_ROLE, trustedCaller_);
     }
 
     /*//////////////////////////////////////////////////////////////

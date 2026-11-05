@@ -1,10 +1,10 @@
 # Defi Engineering Onchain Utilities
 
-A hub for small standalone onchain code: utilities, adapters and helpers around the protocol and DAO operations.
+A hub for small standalone onchain utilities, adapters and helpers around the protocol and DAO operations.
 
 ## Utilities
 
-- [Wrapgate](src/wrapgate/README.md): receives Easy Track stETH top-ups and forwards them as wstETH to a fixed recipient.
+- [Wrapgate](src/wrapgate/README.md) receives Easy Track stETH top-ups and forwards them as wstETH to a fixed recipient.
 
 Code shared between utilities lives in `src/common`, the asset recovery base, and `src/interfaces`, the Lido token interfaces. Each utility's specification and audit scope live under `docs/<utility>`, for example [docs/wrapgate](docs/wrapgate/).
 
@@ -12,7 +12,7 @@ Code shared between utilities lives in `src/common`, the asset recovery base, an
 
 Requires [Foundry](https://getfoundry.sh). [just](https://github.com/casey/just) is optional, every recipe is one forge command and both forms are listed. Dependencies are git submodules, so clone with `--recurse-submodules` or run `git submodule update --init` after cloning.
 
-Chains are identified by chain id everywhere: `1` for mainnet, `560048` for Hoodi. Copy `.env.example` to `.env` and fill `RPC_URL_<chain id>` for mainnet, Hoodi or both, the Etherscan key and the default fork chain. forge and just load the file on their own, and each `RPC_URL_<chain id>` doubles as the `--rpc-url` alias of its chain.
+Chains are identified by chain id everywhere, `1` for mainnet and `560048` for Hoodi. Copy `.env.example` to `.env` and fill `RPC_URL_<chain id>` for mainnet, Hoodi or both, the Etherscan key and the default fork chain. forge and just load the file on their own, and each `RPC_URL_<chain id>` doubles as the `--rpc-url` alias of its chain.
 
 | Task | just | forge |
 |---|---|---|

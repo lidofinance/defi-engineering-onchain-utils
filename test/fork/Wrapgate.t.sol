@@ -15,6 +15,7 @@ import {IStETHFork} from "test/interfaces/IStETHFork.sol";
  *         latest block behind `RPC_URL_<chain id>` when that variable is set and skip otherwise.
  */
 abstract contract WrapgateForkTest is Test {
+    bytes32 internal constant RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE");
     uint256 internal constant STAKE = 16 ether;
     // Odd share count, so the round-up conversion matters
     uint256 internal constant SHARES = 7_777_777_777_777_777_777;
@@ -45,15 +46,26 @@ abstract contract WrapgateForkTest is Test {
         stETH = IStETHFork(lido.stETH);
         wstETH = IERC20(lido.wstETH);
 
-        wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.agent);
+        wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.trustedCaller, lido.agent);
         wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
         vm.label(lido.stETH, "stETH");
         vm.label(lido.wstETH, "wstETH");
         vm.label(lido.voting, "voting");
         vm.label(lido.agent, "agent");
+        vm.label(lido.trustedCaller, "trustedCaller");
         vm.label(address(wrapgateFactory), "wrapgateFactory");
         vm.label(address(wrapgate), "wrapgate");
+    }
+
+    function testFork_DeploySeedsRoles() external view {
+        bytes32 adminRole = wrapgate.DEFAULT_ADMIN_ROLE();
+
+        assertTrue(wrapgate.hasRole(adminRole, lido.voting), "voting admin");
+        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, lido.voting), "voting recoverer");
+        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, lido.trustedCaller), "trusted caller recoverer");
+        assertEq(wrapgate.getRoleMemberCount(adminRole), 1, "admin count");
+        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 2, "recoverer count");
     }
 
     function testFork_WrapAndForwardSendsAllSharesAsWstETH() external {
@@ -85,6 +97,18 @@ abstract contract WrapgateForkTest is Test {
         uint256 agentSharesBefore = stETH.sharesOf(lido.agent);
 
         vm.prank(lido.voting);
+        wrapgate.recoverStETHShares();
+
+        assertEq(stETH.sharesOf(address(wrapgate)), 0, "wrapgate shares");
+        assertEq(stETH.sharesOf(lido.agent) - agentSharesBefore, SHARES, "agent shares");
+    }
+
+    function testFork_TrustedCallerRecoversStETHShares() external {
+        _fundWrapgateWithShares();
+
+        uint256 agentSharesBefore = stETH.sharesOf(lido.agent);
+
+        vm.prank(lido.trustedCaller);
         wrapgate.recoverStETHShares();
 
         assertEq(stETH.sharesOf(address(wrapgate)), 0, "wrapgate shares");

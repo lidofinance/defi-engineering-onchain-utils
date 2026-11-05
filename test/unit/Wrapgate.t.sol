@@ -33,9 +33,11 @@ contract WrapgateTest is Test {
     uint256 internal constant TOP_UP = 5_555_555_555_555_555_555;
     uint256 internal constant STRAY_WSTETH = 0.5 ether;
     uint256 internal constant TOKEN_AMOUNT = 123 ether;
+    uint256 internal constant ETHER_AMOUNT = 4.5 ether;
 
     address internal recipient = makeAddr("recipient");
     address internal admin = makeAddr("admin");
+    address internal trustedCaller = makeAddr("trustedCaller");
     address internal treasury = makeAddr("treasury");
     address internal stranger = makeAddr("stranger");
 
@@ -46,7 +48,7 @@ contract WrapgateTest is Test {
     function setUp() public {
         stETH = new StETHMock(TOTAL_POOLED_ETHER, TOTAL_SHARES);
         wstETH = new WstETHMock(stETH);
-        wrapgate = new Wrapgate(address(stETH), address(wstETH), recipient, admin, treasury);
+        wrapgate = new Wrapgate(address(stETH), address(wstETH), recipient, admin, trustedCaller, treasury);
 
         vm.label(address(stETH), "stETH");
         vm.label(address(wstETH), "wstETH");
@@ -55,17 +57,32 @@ contract WrapgateTest is Test {
 
     function test_RevertWhen_StETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(0), address(wstETH), recipient, admin, treasury);
+        new Wrapgate(address(0), address(wstETH), recipient, admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_WstETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(0), recipient, admin, treasury);
+        new Wrapgate(address(stETH), address(0), recipient, admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_RecipientIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(wstETH), address(0), admin, treasury);
+        new Wrapgate(address(stETH), address(wstETH), address(0), admin, trustedCaller, treasury);
+    }
+
+    function test_RevertWhen_AdminIsZero() external {
+        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
+        new Wrapgate(address(stETH), address(wstETH), recipient, address(0), trustedCaller, treasury);
+    }
+
+    function test_RevertWhen_TrustedCallerIsZero() external {
+        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
+        new Wrapgate(address(stETH), address(wstETH), recipient, admin, address(0), treasury);
+    }
+
+    function test_RevertWhen_TreasuryIsZero() external {
+        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
+        new Wrapgate(address(stETH), address(wstETH), recipient, admin, trustedCaller, address(0));
     }
 
     function test_ConstructorSetsImmutables() external view {
@@ -76,9 +93,14 @@ contract WrapgateTest is Test {
     }
 
     function test_ConstructorSeedsRoles() external view {
-        assertTrue(wrapgate.hasRole(wrapgate.DEFAULT_ADMIN_ROLE(), admin), "admin role");
+        bytes32 adminRole = wrapgate.DEFAULT_ADMIN_ROLE();
+
+        assertTrue(wrapgate.hasRole(adminRole, admin), "admin role");
         assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, admin), "admin recoverer");
-        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
+        assertFalse(wrapgate.hasRole(adminRole, trustedCaller), "trusted caller role");
+        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, trustedCaller), "trusted caller recoverer");
+        assertEq(wrapgate.getRoleMemberCount(adminRole), 1, "admin count");
+        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 2, "recoverer count");
     }
 
     function test_RevertWhen_NothingToWrap() external {
@@ -216,7 +238,7 @@ contract WrapgateTest is Test {
         stETH.mintShares(address(wrapgate), SHARES);
 
         vm.prank(stranger);
-        vm.expectRevert(_encodeUnauthorized(stranger));
+        vm.expectRevert(_encodeUnauthorized(stranger, RECOVER_ASSETS_ROLE));
         wrapgate.recoverStETHShares();
     }
 
@@ -263,6 +285,54 @@ contract WrapgateTest is Test {
         wrapgate.recoverStETHShares();
 
         _assertAllSharesRecovered();
+    }
+
+    function test_TrustedCallerRecoversStETHShares() external {
+        stETH.mintShares(address(wrapgate), SHARES);
+
+        vm.prank(trustedCaller);
+        wrapgate.recoverStETHShares();
+
+        _assertAllSharesRecovered();
+    }
+
+    function test_TrustedCallerRecoversERC20() external {
+        wstETH.mint(address(wrapgate), STRAY_WSTETH);
+
+        vm.prank(trustedCaller);
+        wrapgate.recoverERC20(address(wstETH), STRAY_WSTETH);
+
+        assertEq(wstETH.balanceOf(address(wrapgate)), 0, "wrapgate wstETH");
+        assertEq(wstETH.balanceOf(treasury), STRAY_WSTETH, "treasury wstETH");
+    }
+
+    function test_TrustedCallerRecoversEther() external {
+        vm.deal(address(wrapgate), ETHER_AMOUNT);
+
+        vm.prank(trustedCaller);
+        wrapgate.recoverEther();
+
+        assertEq(address(wrapgate).balance, 0, "wrapgate balance");
+        assertEq(treasury.balance, ETHER_AMOUNT, "treasury balance");
+    }
+
+    function test_RevertWhen_TrustedCallerGrantsRecoverer() external {
+        bytes32 adminRole = wrapgate.DEFAULT_ADMIN_ROLE();
+
+        vm.prank(trustedCaller);
+        vm.expectRevert(_encodeUnauthorized(trustedCaller, adminRole));
+        wrapgate.grantRole(RECOVER_ASSETS_ROLE, stranger);
+    }
+
+    function test_AdminRevokesTrustedCaller() external {
+        vm.prank(admin);
+        wrapgate.revokeRole(RECOVER_ASSETS_ROLE, trustedCaller);
+
+        stETH.mintShares(address(wrapgate), SHARES);
+
+        vm.prank(trustedCaller);
+        vm.expectRevert(_encodeUnauthorized(trustedCaller, RECOVER_ASSETS_ROLE));
+        wrapgate.recoverStETHShares();
     }
 
     function test_RevertWhen_RecoverERC20ReentersRecoverStETHShares() external {
@@ -341,9 +411,9 @@ contract WrapgateTest is Test {
         vm.label(address(reenteringToken), "reenteringToken");
     }
 
-    function _encodeUnauthorized(address account) private pure returns (bytes memory) {
+    function _encodeUnauthorized(address account, bytes32 role) private pure returns (bytes memory) {
         bytes4 selector = IAccessControl.AccessControlUnauthorizedAccount.selector;
-        return abi.encodeWithSelector(selector, account, RECOVER_ASSETS_ROLE);
+        return abi.encodeWithSelector(selector, account, role);
     }
 
     function _assertAllSharesForwarded(uint256 wstETHAmount) private view {

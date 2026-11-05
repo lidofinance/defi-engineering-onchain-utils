@@ -17,7 +17,8 @@ contract DeployWrapgateFactory is Script {
         LidoAddresses memory lido = lidoAddresses(block.chainid);
 
         vm.startBroadcast();
-        WrapgateFactory wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.agent);
+        WrapgateFactory wrapgateFactory =
+            new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.trustedCaller, lido.agent);
         vm.stopBroadcast();
 
         console.log("WrapgateFactory:", address(wrapgateFactory));

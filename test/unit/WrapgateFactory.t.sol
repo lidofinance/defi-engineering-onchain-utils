@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma solidity 0.8.37;
 
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {ERC20Mock} from "@openzeppelin/contracts/mocks/token/ERC20Mock.sol";
 import {Test} from "forge-std/Test.sol";
 
@@ -16,6 +17,7 @@ contract WrapgateFactoryTest is Test {
     address internal stETH = makeAddr("stETH");
     address internal wstETH = makeAddr("wstETH");
     address internal admin = makeAddr("admin");
+    address internal trustedCaller = makeAddr("trustedCaller");
     address internal treasury = makeAddr("treasury");
     address internal recipient = makeAddr("recipient");
     address internal otherRecipient = makeAddr("otherRecipient");
@@ -24,41 +26,48 @@ contract WrapgateFactoryTest is Test {
     WrapgateFactory internal wrapgateFactory;
 
     function setUp() public {
-        wrapgateFactory = new WrapgateFactory(stETH, wstETH, admin, treasury);
+        wrapgateFactory = new WrapgateFactory(stETH, wstETH, admin, trustedCaller, treasury);
 
         vm.label(address(wrapgateFactory), "wrapgateFactory");
     }
 
     function test_RevertWhen_StETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(address(0), wstETH, admin, treasury);
+        new WrapgateFactory(address(0), wstETH, admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_WstETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, address(0), admin, treasury);
+        new WrapgateFactory(stETH, address(0), admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_AdminIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, wstETH, address(0), treasury);
+        new WrapgateFactory(stETH, wstETH, address(0), trustedCaller, treasury);
+    }
+
+    function test_RevertWhen_TrustedCallerIsZero() external {
+        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
+        new WrapgateFactory(stETH, wstETH, admin, address(0), treasury);
     }
 
     function test_RevertWhen_TreasuryIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, wstETH, admin, address(0));
+        new WrapgateFactory(stETH, wstETH, admin, trustedCaller, address(0));
     }
 
     function test_ConstructorSetsImmutables() external view {
         assertEq(wrapgateFactory.STETH(), stETH, "STETH");
         assertEq(wrapgateFactory.WSTETH(), wstETH, "WSTETH");
         assertEq(wrapgateFactory.ADMIN(), admin, "ADMIN");
+        assertEq(wrapgateFactory.TRUSTED_CALLER(), trustedCaller, "TRUSTED_CALLER");
         assertEq(wrapgateFactory.TREASURY(), treasury, "TREASURY");
     }
 
     function test_ConstructorSeedsRoles() external view {
         assertTrue(wrapgateFactory.hasRole(wrapgateFactory.DEFAULT_ADMIN_ROLE(), admin), "admin role");
         assertTrue(wrapgateFactory.hasRole(RECOVER_ASSETS_ROLE, admin), "admin recoverer");
+        assertFalse(wrapgateFactory.hasRole(RECOVER_ASSETS_ROLE, trustedCaller), "trusted caller recoverer");
         assertEq(wrapgateFactory.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
     }
 
@@ -113,9 +122,14 @@ contract WrapgateFactoryTest is Test {
     function test_DeploySeedsWrapgateRoles() external {
         Wrapgate wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
-        assertTrue(wrapgate.hasRole(wrapgate.DEFAULT_ADMIN_ROLE(), admin), "admin role");
+        bytes32 adminRole = wrapgate.DEFAULT_ADMIN_ROLE();
+
+        assertTrue(wrapgate.hasRole(adminRole, admin), "admin role");
         assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, admin), "admin recoverer");
-        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 1, "recoverer count");
+        assertFalse(wrapgate.hasRole(adminRole, trustedCaller), "trusted caller role");
+        assertTrue(wrapgate.hasRole(RECOVER_ASSETS_ROLE, trustedCaller), "trusted caller recoverer");
+        assertEq(wrapgate.getRoleMemberCount(adminRole), 1, "admin count");
+        assertEq(wrapgate.getRoleMemberCount(RECOVER_ASSETS_ROLE), 2, "recoverer count");
     }
 
     function test_DeployEmitsEvent() external {
@@ -149,19 +163,35 @@ contract WrapgateFactoryTest is Test {
         assertEq(token.balanceOf(address(wrapgateFactory)), 0, "factory balance");
     }
 
+    function test_RevertWhen_TrustedCallerRecoversERC20FromFactory() external {
+        ERC20Mock token = new ERC20Mock();
+        token.mint(address(wrapgateFactory), TOKEN_AMOUNT);
+
+        vm.prank(trustedCaller);
+        vm.expectRevert(_encodeUnauthorized(trustedCaller, RECOVER_ASSETS_ROLE));
+        wrapgateFactory.recoverERC20(address(token), TOKEN_AMOUNT);
+    }
+
     /// @dev The same arguments deployed directly give the runtime code the factory must leave behind, immutables
     ///      included.
     function _assertWrapgateCode(address wrapgate_) private {
-        Wrapgate directWrapgate = new Wrapgate(stETH, wstETH, recipient, admin, treasury);
+        Wrapgate directWrapgate = new Wrapgate(stETH, wstETH, recipient, admin, trustedCaller, treasury);
 
         assertEq(wrapgate_.code, address(directWrapgate).code, "runtime code");
+    }
+
+    function _encodeUnauthorized(address account, bytes32 role) private pure returns (bytes memory) {
+        bytes4 selector = IAccessControl.AccessControlUnauthorizedAccount.selector;
+        return abi.encodeWithSelector(selector, account, role);
     }
 
     /// @dev The same CREATE2 inputs through the forge cheatcode, independent of the factory's own formula.
     function _computeCreate2Address(address recipient_) private view returns (address) {
         bytes32 zeroSalt;
         bytes32 initCodeHash = keccak256(
-            bytes.concat(type(Wrapgate).creationCode, abi.encode(stETH, wstETH, recipient_, admin, treasury))
+            bytes.concat(
+                type(Wrapgate).creationCode, abi.encode(stETH, wstETH, recipient_, admin, trustedCaller, treasury)
+            )
         );
         return vm.computeCreate2Address(zeroSalt, initCodeHash, address(wrapgateFactory));
     }
