@@ -15,7 +15,7 @@ import {WstETHMock} from "test/mocks/WstETHMock.sol";
 contract WrapgateTest is Test {
     bytes32 internal constant RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE");
 
-    // Share rate of 1.2 at setup. Every test keeps the rate at or above one, as on mainnet, except the two that pin
+    // Share rate of 1.2 at setup. Tests keep the rate at or above one, as on mainnet, except those exercising
     // the behavior below one.
     uint256 internal constant TOTAL_POOLED_ETHER = 1_200_000 ether;
     uint256 internal constant TOTAL_SHARES = 1_000_000 ether;
@@ -190,6 +190,43 @@ contract WrapgateTest is Test {
 
         vm.expectRevert("BALANCE_EXCEEDED");
         wrapgate.wrapAndForward();
+    }
+
+    function test_WrapAndForwardSendsAllSharesAtShareRateBelowOne() external {
+        // Use mainnet-scale pool totals and a holding of roughly 9 wstETH. stETH amounts are wei;
+        // 1e18 raw share units correspond to 1 wstETH. The share rate below one remains hypothetical.
+        uint256 initialPooledEther = 10_000_000 ether;
+        uint256 totalSharesAfterMint = 8_000_000 * 1e18;
+        uint256 wrapgateShares = 9 * 1e18 - 1; // One raw share unit below 9 wstETH, so conversion must round.
+        uint256 initialTotalShares = totalSharesAfterMint - wrapgateShares;
+        uint256 pooledEtherAfterRebase = 7_200_000 ether; // Backing for the entire pool's 8 million shares.
+
+        stETH = new StETHMock(initialPooledEther, initialTotalShares);
+        wstETH = new WstETHMock(stETH);
+        wrapgate = new Wrapgate(address(stETH), address(wstETH), recipient, admin, trustedCaller, treasury);
+
+        // Minting brings total shares to exactly 8_000_000 * 1e18 at an initial rate of about 1.25.
+        // A hypothetical loss then lowers the backing to 7.2 million ETH, giving an exact rate of 0.9.
+        stETH.mintShares(address(wrapgate), wrapgateShares);
+        stETH.rebase(pooledEtherAfterRebase);
+
+        assertEq(stETH.totalShares(), totalSharesAfterMint, "total shares");
+        assertEq(stETH.sharesOf(address(wrapgate)), wrapgateShares, "shares held");
+
+        uint256 expectedBalance = 8.1 ether - 1 wei; // floor((9e18 - 1) * 0.9) = 8_099_999_999_999_999_999 wei.
+        uint256 expectedRoundedUpAmount = 8.1 ether; // ceil((9e18 - 1) * 0.9) = 8_100_000_000_000_000_000 wei.
+        uint256 expectedSharesToTransfer = 9 * 1e18; // floor(8.1e18 / 0.9): one raw share unit more than held.
+
+        assertEq(stETH.balanceOf(address(wrapgate)), expectedBalance, "rounded-down balance");
+
+        uint256 stETHAmount = stETH.getPooledEthBySharesRoundUp(wrapgateShares);
+        assertEq(stETHAmount, expectedRoundedUpAmount, "rounded-up amount");
+        assertEq(stETH.getSharesByPooledEth(stETHAmount), expectedSharesToTransfer, "shares requested by wrap");
+
+        // Intentionally failing regression: wrap -> transferFrom needs 9e18 shares, but Wrapgate holds 9e18 - 1.
+        wrapgate.wrapAndForward();
+
+        _assertAllSharesForwarded(wrapgateShares);
     }
 
     function test_WrapAndForwardTwiceSendsEachTopUp() external {
