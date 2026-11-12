@@ -102,6 +102,7 @@ abstract contract AssetRecoverer is AccessControlEnumerable, ReentrancyGuardTran
      */
     function recoverEther() external nonReentrant onlyRole(RECOVER_ASSETS_ROLE) {
         uint256 amount = address(this).balance;
+
         if (amount == 0) revert NothingToRecover();
 
         emit EtherRecovered(amount);

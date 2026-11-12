@@ -19,9 +19,9 @@ Wrapgate adds a wstETH payout without changing Easy Track. A Wrapgate is a small
 
 ### Core mechanics
 
-**`Wrapgate`** is the contract that stands in for a recipient. Its configuration, the tokens, the recipient and the treasury, is immutable. Access control is role based through `AssetRecoverer`. The admin and the trusted caller of the program's factories hold `RECOVER_ASSETS_ROLE` from deployment, and the admin alone administers it. Role membership is the only mutable state, and there is no owner, no setter and no upgrade path. Permissionless `wrapAndForward()` wraps the whole stETH balance into wstETH and transfers the wstETH to the recipient. `recoverStETHShares()` moves every stETH share the contract holds to the treasury and needs `RECOVER_ASSETS_ROLE`.
+**`Wrapgate`** is the contract that stands in for a recipient. Its configuration, the tokens, the recipient and the treasury, is immutable. The constructor takes wstETH and reads stETH from it. Access control is role based through `AssetRecoverer`. The admin and the trusted caller of the program's factories hold `RECOVER_ASSETS_ROLE` from deployment, and the admin alone administers it. Role membership is the only mutable state, and there is no owner, no setter and no upgrade path. Permissionless `wrapAndForward()` wraps the whole stETH balance into wstETH and transfers the wstETH to the recipient. `recoverStETHShares()` moves every stETH share the contract holds to the treasury and needs `RECOVER_ASSETS_ROLE`.
 
-**`WrapgateFactory`** deploys Wrapgates with CREATE2 through the permissionless `deploy(recipient)`. The constructor arguments are part of the init code, so each recipient has exactly one Wrapgate address, and `computeAddress(recipient)` returns it before deployment. The factory holds the token, admin, trusted caller and treasury addresses as immutables, passes them to every Wrapgate and keeps no record of its deployments.
+**`WrapgateFactory`** deploys Wrapgates with CREATE2 through the permissionless `deploy(recipient)`. The constructor arguments are part of the init code, so each recipient has exactly one Wrapgate address, and `computeAddress(recipient)` returns it before deployment. The factory holds the wstETH, admin, trusted caller and treasury addresses as immutables, passes them to every Wrapgate and keeps no record of its deployments.
 
 **`AssetRecoverer`** is the abstract base of both contracts. Its constructor stores the treasury as an immutable and grants `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` to the admin. `recoverERC20` and `recoverEther` send to the treasury and need the role. Every function that moves assets is `nonReentrant`.
 
@@ -33,4 +33,4 @@ On mainnet the admin is the Aragon Voting contract, the trusted caller is the Re
 - [`WrapgateFactory`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/feat/add-wrapgate/src/wrapgate/WrapgateFactory.sol)
 - [`AssetRecoverer`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/feat/add-wrapgate/src/common/AssetRecoverer.sol)
 
-Total new LOC: **~122**, excluding comments and blank lines.
+Total new LOC: **~115**, excluding comments and blank lines.

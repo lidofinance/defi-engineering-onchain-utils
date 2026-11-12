@@ -32,7 +32,7 @@ Both contracts inherit `AssetRecoverer`, a role-gated path that returns any asse
 - `Wrapgate` is deployed once per recipient and holds stETH between enactment and wrap. `wrapAndForward()` wraps every share held and forwards the wstETH to `RECIPIENT`. `recoverStETHShares()` returns every share to `TREASURY`. It inherits `AssetRecoverer`.
 - `WrapgateFactory` is a single deployment. `deploy(recipient)` creates the Wrapgate at the address `computeAddress(recipient)` returns. It inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury like those sent to a Wrapgate.
 - `AssetRecoverer` is the abstract base in `src/common`. It defines `RECOVER_ASSETS_ROLE`, the immutable `TREASURY`, `recoverERC20` and `recoverEther`.
-- `IStETH` and `IWstETH` extend `IERC20` with the stETH share functions and the wstETH `wrap` that `Wrapgate` calls.
+- `IStETH` and `IWstETH` extend `IERC20` with the stETH share functions, the wstETH `wrap` and the wstETH `stETH` getter that `Wrapgate` calls.
 
 ### Existing infrastructure
 
@@ -81,10 +81,10 @@ The amount is at least `shares × E / S`, so the minted count is at least `share
 
 ### Deterministic addresses
 
-The factory deploys with CREATE2 and a zero salt. The constructor arguments are part of the init code, so the init code hash pins the tokens, the recipient, the admin, the trusted caller and the treasury.
+The factory deploys with CREATE2 and a zero salt. The constructor arguments are part of the init code, so the init code hash pins wstETH, the recipient, the admin, the trusted caller and the treasury.
 
 ```
-initCodeHash = keccak256(type(Wrapgate).creationCode ++ abi.encode(STETH, WSTETH, recipient, ADMIN, TRUSTED_CALLER, TREASURY))
+initCodeHash = keccak256(type(Wrapgate).creationCode ++ abi.encode(WSTETH, recipient, ADMIN, TRUSTED_CALLER, TREASURY))
 address      = keccak256(0xff ++ factory ++ bytes32(0) ++ initCodeHash)[12:]
 ```
 
@@ -92,7 +92,7 @@ Every recipient has exactly one address. `computeAddress` rejects a zero recipie
 
 The salt is zero because the init code hash already carries everything that distinguishes one Wrapgate from another. A salt derived from the recipient encodes the same value a second time and distinguishes nothing more.
 
-Whoever reviews a motion confirms its address with one call to `computeAddress(recipient)` on the factory recorded in the README. The factory address itself comes from that record. A lookalike factory with another admin, trusted caller or treasury deploys Wrapgates that pass every other check while their roles or their recoveries belong to a stranger. The deployment script refuses a factory whose tokens, admin, trusted caller or treasury differ from the Lido addresses.
+Whoever reviews a motion confirms its address with one call to `computeAddress(recipient)` on the factory recorded in the README. The factory address itself comes from that record. A lookalike factory with another admin, trusted caller or treasury deploys Wrapgates that pass every other check while their roles or their recoveries belong to a stranger. The deployment script refuses a factory whose wstETH, admin, trusted caller or treasury differ from the Lido addresses.
 
 ### Asset recovery
 
@@ -106,18 +106,18 @@ Every function that moves assets is `nonReentrant` through `ReentrancyGuardTrans
 
 ## Configuration
 
-Every parameter is an immutable set in the constructor.
+Every parameter is an immutable set at deployment. A Wrapgate reads `STETH` from wstETH and takes every other parameter from its constructor.
 
-| Contract          | Immutable         | Value                                                               |
-| ----------------- | ----------------- | ------------------------------------------------------------------- |
-| `Wrapgate`        | `STETH`           | stETH token                                                         |
-| `Wrapgate`        | `WSTETH`          | wstETH token                                                        |
-| `Wrapgate`        | `RECIPIENT`       | Address that receives the wstETH                                    |
-| `Wrapgate`        | `TREASURY`        | Aragon Agent, destination of recoveries                             |
-| `WrapgateFactory` | `STETH`, `WSTETH` | Tokens passed to every Wrapgate                                     |
-| `WrapgateFactory` | `ADMIN`           | Aragon Voting, passed to every Wrapgate                             |
-| `WrapgateFactory` | `TRUSTED_CALLER`  | Trusted caller of the program's factories, passed to every Wrapgate |
-| `WrapgateFactory` | `TREASURY`        | Aragon Agent, passed to every Wrapgate                              |
+| Contract          | Immutable        | Value                                                               |
+| ----------------- | ---------------- | ------------------------------------------------------------------- |
+| `Wrapgate`        | `STETH`          | stETH token, read from wstETH                                       |
+| `Wrapgate`        | `WSTETH`         | wstETH token                                                        |
+| `Wrapgate`        | `RECIPIENT`      | Address that receives the wstETH                                    |
+| `Wrapgate`        | `TREASURY`       | Aragon Agent, destination of recoveries                             |
+| `WrapgateFactory` | `WSTETH`         | wstETH token, passed to every Wrapgate                              |
+| `WrapgateFactory` | `ADMIN`          | Aragon Voting, passed to every Wrapgate                             |
+| `WrapgateFactory` | `TRUSTED_CALLER` | Trusted caller of the program's factories, passed to every Wrapgate |
+| `WrapgateFactory` | `TREASURY`       | Aragon Agent, passed to every Wrapgate                              |
 
 The role id is the constant `RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE")` on both contracts. A Wrapgate holds the admin and the trusted caller as roles, readable through `getRoleMembers(DEFAULT_ADMIN_ROLE)` and `getRoleMembers(RECOVER_ASSETS_ROLE)`.
 
@@ -159,7 +159,7 @@ The DAO vote, the Agent, the trusted caller and the Lido core contracts are trus
 
 ### Deployment
 
-1. Deploy `WrapgateFactory` with `DeployWrapgateFactory.s.sol`, which takes stETH, wstETH, the Voting contract, the trusted caller and the Agent from `script/LidoAddresses.sol`. Record the address in the deployments table of the README.
+1. Deploy `WrapgateFactory` with `DeployWrapgateFactory.s.sol`, which takes wstETH, the Voting contract, the trusted caller and the Agent from `script/LidoAddresses.sol`. Record the address in the deployments table of the README.
 2. Deploy a Wrapgate per recipient with `DeployWrapgate.s.sol`, which prints the add-recipient calldata. Run on a deployed Wrapgate, it skips the broadcast and prints the calldata again. See Scripts for what it checks.
 3. Create the add-recipient motion with that calldata.
 4. Top-up motions and `wrapAndForward()` follow.
@@ -211,6 +211,7 @@ A CREATE2 deployment to an address that holds stETH or ether and no code succeed
 **`IWstETH`** extends `IERC20` and is consumed by `Wrapgate`.
 
 - `wrap(uint256 stETHAmount) → uint256` mints the share value of the amount to the caller and pulls the amount of stETH. It reverts on a zero amount or an insufficient allowance.
+- `stETH() → IStETH` returns the stETH token that wstETH wraps. A Wrapgate reads it once at deployment.
 
 **Easy Track** is reached through the trusted caller's motions:
 
@@ -293,7 +294,7 @@ Inherits `AssetRecoverer`. Per-recipient contract that wraps its whole stETH bal
 
 #### Immutables
 
-- `STETH` is stETH as `IStETH`.
+- `STETH` is stETH as `IStETH`, read from `WSTETH.stETH()` at deployment.
 - `WSTETH` is wstETH as `IWstETH`.
 - `RECIPIENT` is the receiver of the wstETH.
 - `TREASURY` comes from `AssetRecoverer`.
@@ -302,7 +303,6 @@ Inherits `AssetRecoverer`. Per-recipient contract that wraps its whole stETH bal
 
 ```solidity
 constructor(
-    address stETH_,
     address wstETH_,
     address recipient_,
     address admin_,
@@ -311,7 +311,8 @@ constructor(
 ) AssetRecoverer(admin_, treasury_)
 ```
 
-- Reverts `ZeroAddress` when `stETH_`, `wstETH_`, `recipient_` or `trustedCaller_` is zero. The base checks `admin_` and `treasury_`.
+- Reverts `ZeroAddress` when `wstETH_`, `recipient_` or `trustedCaller_` is zero. The base checks `admin_` and `treasury_`.
+- Stores `WSTETH` and reads `STETH` from `WSTETH.stETH()`.
 - Grants `RECOVER_ASSETS_ROLE` to `trustedCaller_`. The base grants `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` to `admin_`.
 
 #### `wrapAndForward`
@@ -325,11 +326,11 @@ Anyone may call it. The steps run in this order.
 1. `shares = STETH.sharesOf(address(this))`. Reverts `NothingToWrap` when zero.
 2. `stETHAmount = STETH.getPooledEthBySharesRoundUp(shares)`.
 3. Emits `WrappedAndForwarded(stETHAmount, shares)`.
-4. `STETH.forceApprove(WSTETH, stETHAmount)`, which overrides any earlier allowance.
+4. `STETH.approve(WSTETH, stETHAmount)`.
 5. `wstETHAmount = WSTETH.wrap(stETHAmount)`.
-6. `WSTETH.safeTransfer(RECIPIENT, wstETHAmount)`.
+6. `WSTETH.transfer(RECIPIENT, wstETHAmount)`.
 
-After a successful call the Wrapgate holds zero stETH shares and its allowance to wstETH is zero. `wstETHAmount` equals `shares`, see Share arithmetic. wstETH held before the call stays in the contract.
+After a successful call the Wrapgate holds zero stETH shares and its allowance to wstETH is zero. `wstETHAmount` equals `shares`, see Share arithmetic. wstETH held before the call stays in the contract. The approve and the transfer are plain ERC20 calls. stETH and wstETH are Lido's own contracts and revert on failure.
 
 #### `recoverStETHShares`
 
@@ -370,7 +371,7 @@ Every argument that distinguishes a Wrapgate is in its init code, so the salt ca
 
 #### Immutables
 
-- `STETH` and `WSTETH` are the token addresses passed to every Wrapgate.
+- `WSTETH` is the wstETH address passed to every Wrapgate.
 - `ADMIN` is the role admin and a holder of `RECOVER_ASSETS_ROLE`, passed to every Wrapgate.
 - `TRUSTED_CALLER` is a holder of `RECOVER_ASSETS_ROLE`, passed to every Wrapgate.
 - `TREASURY` comes from `AssetRecoverer` and is passed to every Wrapgate.
@@ -378,11 +379,11 @@ Every argument that distinguishes a Wrapgate is in its init code, so the salt ca
 #### `constructor`
 
 ```solidity
-constructor(address stETH_, address wstETH_, address admin_, address trustedCaller_, address treasury_)
+constructor(address wstETH_, address admin_, address trustedCaller_, address treasury_)
     AssetRecoverer(admin_, treasury_)
 ```
 
-- Reverts `ZeroAddress` when any of `stETH_`, `wstETH_`, `admin_`, `trustedCaller_` or `treasury_` is zero.
+- Reverts `ZeroAddress` when any of `wstETH_`, `admin_`, `trustedCaller_` or `treasury_` is zero.
 - The admin is the only holder of the factory's roles.
 
 #### `deploy`
@@ -391,7 +392,7 @@ constructor(address stETH_, address wstETH_, address admin_, address trustedCall
 function deploy(address recipient_) external returns (address wrapgate)
 ```
 
-Anyone may call it. Computes the address as `computeAddress` does, zero check included. Reverts `AlreadyDeployed(wrapgate)` when the address holds code. Emits `WrapgateDeployed(wrapgate, recipient_)`, then runs `new Wrapgate{salt: SALT}(STETH, WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY)` and returns the address.
+Anyone may call it. Computes the address as `computeAddress` does, zero check included. Reverts `AlreadyDeployed(wrapgate)` when the address holds code. Emits `WrapgateDeployed(wrapgate, recipient_)`, then runs `new Wrapgate{salt: SALT}(WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY)` and returns the address.
 
 #### `computeAddress`
 
@@ -400,7 +401,7 @@ function computeAddress(address recipient_) external view returns (address)
 ```
 
 - Reverts `ZeroAddress` when `recipient_` is zero.
-- Returns the CREATE2 address per EIP-1014 from `address(this)`, `SALT` and the hash of `type(Wrapgate).creationCode` followed by `abi.encode(STETH, WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY)`.
+- Returns the CREATE2 address per EIP-1014 from `address(this)`, `SALT` and the hash of `type(Wrapgate).creationCode` followed by `abi.encode(WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY)`.
 
 #### Events
 
@@ -420,4 +421,4 @@ error AlreadyDeployed(address wrapgate);
 
 - `script/LidoAddresses.sol` holds `lidoAddresses(chainId)`, which returns stETH, wstETH, Voting, Agent and the trusted caller for mainnet and Hoodi and reverts `UnsupportedChain` otherwise.
 - `script/wrapgate/DeployWrapgateFactory.s.sol` deploys `WrapgateFactory` with the Lido addresses, mainnet or Hoodi. The signer comes from the forge flags.
-- `script/wrapgate/DeployWrapgate.s.sol` reads `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE` from the environment. It reverts `UnexpectedFactory` when the factory's `STETH`, `WSTETH`, `ADMIN`, `TRUSTED_CALLER` or `TREASURY` differ from the Lido addresses. It asks the factory for `computeAddress`, deploys when the address holds no code, and prints `abi.encode(wrapgate, title)` as the add-recipient calldata.
+- `script/wrapgate/DeployWrapgate.s.sol` reads `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE` from the environment. It reverts `UnexpectedFactory` when the factory's `WSTETH`, `ADMIN`, `TRUSTED_CALLER` or `TREASURY` differ from the Lido addresses. It asks the factory for `computeAddress`, deploys when the address holds no code, and prints `abi.encode(wrapgate, title)` as the add-recipient calldata.

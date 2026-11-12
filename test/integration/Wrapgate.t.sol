@@ -86,7 +86,7 @@ contract WrapgateIntegrationTest is Test {
         stETH = IStETHFork(lido.stETH);
         wstETH = IERC20(lido.wstETH);
 
-        wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.trustedCaller, lido.agent);
+        wrapgateFactory = new WrapgateFactory(lido.wstETH, lido.voting, lido.trustedCaller, lido.agent);
         wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
         vm.label(lido.stETH, "stETH");

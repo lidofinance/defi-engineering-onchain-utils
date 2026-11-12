@@ -18,15 +18,12 @@ contract WrapgateFactory is AssetRecoverer {
                                CONSTANTS
     //////////////////////////////////////////////////////////////*/
 
-    /// @dev Every argument that distinguishes a Wrapgate is in its init code, so the salt carries nothing.
+    /// @dev Every argument that distinguishes a Wrapgate is in its init code, so the salt can be set to zero.
     bytes32 private constant SALT = 0;
 
     /*//////////////////////////////////////////////////////////////
                               IMMUTABLES
     //////////////////////////////////////////////////////////////*/
-
-    /// @notice stETH token passed to every Wrapgate.
-    address public immutable STETH;
 
     /// @notice wstETH token passed to every Wrapgate.
     address public immutable WSTETH;
@@ -60,24 +57,21 @@ contract WrapgateFactory is AssetRecoverer {
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @param stETH_ Address of stETH.
      * @param wstETH_ Address of wstETH.
      * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE` for the factory and every Wrapgate.
      * @param trustedCaller_ Holder of `RECOVER_ASSETS_ROLE` on every Wrapgate, see `TRUSTED_CALLER`.
      * @param treasury_ Destination of recovered assets for the factory and every Wrapgate.
      */
     constructor(
-        address stETH_,
         address wstETH_,
         address admin_,
         address trustedCaller_,
         address treasury_
     ) AssetRecoverer(admin_, treasury_) {
-        if (stETH_ == address(0) || wstETH_ == address(0) || admin_ == address(0) || trustedCaller_ == address(0)) {
+        if (wstETH_ == address(0) || admin_ == address(0) || trustedCaller_ == address(0)) {
             revert ZeroAddress();
         }
 
-        STETH = stETH_;
         WSTETH = wstETH_;
         ADMIN = admin_;
         TRUSTED_CALLER = trustedCaller_;
@@ -95,11 +89,12 @@ contract WrapgateFactory is AssetRecoverer {
      */
     function deploy(address recipient_) external returns (address wrapgate) {
         wrapgate = _computeAddress(recipient_);
+
         if (wrapgate.code.length != 0) revert AlreadyDeployed(wrapgate);
 
         emit WrapgateDeployed(wrapgate, recipient_);
 
-        new Wrapgate{salt: SALT}(STETH, WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY);
+        new Wrapgate{salt: SALT}(WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -123,8 +118,9 @@ contract WrapgateFactory is AssetRecoverer {
     function _computeAddress(address recipient_) private view returns (address) {
         if (recipient_ == address(0)) revert ZeroAddress();
 
-        bytes memory constructorArgs = abi.encode(STETH, WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY);
+        bytes memory constructorArgs = abi.encode(WSTETH, recipient_, ADMIN, TRUSTED_CALLER, TREASURY);
         bytes32 initCodeHash = keccak256(bytes.concat(type(Wrapgate).creationCode, constructorArgs));
+
         // CREATE2 address per EIP-1014
         return address(uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), address(this), SALT, initCodeHash)))));
     }

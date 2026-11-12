@@ -8,20 +8,21 @@ import {StETHMock} from "test/mocks/StETHMock.sol";
 
 /**
  * @title WstETHMock
- * @notice wstETH for tests. `wrap` mirrors `WstETH.sol`. `mint` is test-only.
+ * @notice wstETH for tests. The `stETH` getter and `wrap` mirror `WstETH.sol`. `mint` is test-only.
  */
 contract WstETHMock is ERC20 {
-    StETHMock public immutable STETH;
+    /// @dev Named and stored as in `WstETH.sol`, so the getter is `stETH()`.
+    StETHMock public stETH;
 
     constructor(StETHMock stETH_) ERC20("Wrapped liquid staked Ether 2.0", "wstETH") {
-        STETH = stETH_;
+        stETH = stETH_;
     }
 
     function wrap(uint256 stETHAmount_) external returns (uint256 wstETHAmount) {
         require(stETHAmount_ > 0, "wstETH: can't wrap zero stETH");
-        wstETHAmount = STETH.getSharesByPooledEth(stETHAmount_);
+        wstETHAmount = stETH.getSharesByPooledEth(stETHAmount_);
         _mint(msg.sender, wstETHAmount);
-        STETH.transferFrom(msg.sender, address(this), stETHAmount_);
+        stETH.transferFrom(msg.sender, address(this), stETHAmount_);
     }
 
     /// @dev Test-only.

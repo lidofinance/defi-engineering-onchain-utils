@@ -48,48 +48,46 @@ contract WrapgateTest is Test {
     function setUp() public {
         stETH = new StETHMock(TOTAL_POOLED_ETHER, TOTAL_SHARES);
         wstETH = new WstETHMock(stETH);
-        wrapgate = new Wrapgate(address(stETH), address(wstETH), recipient, admin, trustedCaller, treasury);
+        wrapgate = new Wrapgate(address(wstETH), recipient, admin, trustedCaller, treasury);
 
         vm.label(address(stETH), "stETH");
         vm.label(address(wstETH), "wstETH");
         vm.label(address(wrapgate), "wrapgate");
     }
 
-    function test_RevertWhen_StETHIsZero() external {
-        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(0), address(wstETH), recipient, admin, trustedCaller, treasury);
-    }
-
     function test_RevertWhen_WstETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(0), recipient, admin, trustedCaller, treasury);
+        new Wrapgate(address(0), recipient, admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_RecipientIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(wstETH), address(0), admin, trustedCaller, treasury);
+        new Wrapgate(address(wstETH), address(0), admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_AdminIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(wstETH), recipient, address(0), trustedCaller, treasury);
+        new Wrapgate(address(wstETH), recipient, address(0), trustedCaller, treasury);
     }
 
     function test_RevertWhen_TrustedCallerIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(wstETH), recipient, admin, address(0), treasury);
+        new Wrapgate(address(wstETH), recipient, admin, address(0), treasury);
     }
 
     function test_RevertWhen_TreasuryIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new Wrapgate(address(stETH), address(wstETH), recipient, admin, trustedCaller, address(0));
+        new Wrapgate(address(wstETH), recipient, admin, trustedCaller, address(0));
     }
 
     function test_ConstructorSetsImmutables() external view {
-        assertEq(address(wrapgate.STETH()), address(stETH), "STETH");
         assertEq(address(wrapgate.WSTETH()), address(wstETH), "WSTETH");
         assertEq(wrapgate.RECIPIENT(), recipient, "RECIPIENT");
         assertEq(wrapgate.TREASURY(), treasury, "TREASURY");
+    }
+
+    function test_ConstructorDerivesStETHFromWstETH() external view {
+        assertEq(address(wrapgate.STETH()), address(stETH), "STETH");
     }
 
     function test_ConstructorSeedsRoles() external view {

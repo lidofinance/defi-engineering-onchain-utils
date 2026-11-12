@@ -46,9 +46,8 @@ contract DeployWrapgate is Script {
     ///      to a stranger.
     function _checkFactory(WrapgateFactory wrapgateFactory_) private view {
         LidoAddresses memory lido = lidoAddresses(block.chainid);
-        bool expected = wrapgateFactory_.STETH() == lido.stETH && wrapgateFactory_.WSTETH() == lido.wstETH
-            && wrapgateFactory_.ADMIN() == lido.voting && wrapgateFactory_.TRUSTED_CALLER() == lido.trustedCaller
-            && wrapgateFactory_.TREASURY() == lido.agent;
+        bool expected = wrapgateFactory_.WSTETH() == lido.wstETH && wrapgateFactory_.ADMIN() == lido.voting
+            && wrapgateFactory_.TRUSTED_CALLER() == lido.trustedCaller && wrapgateFactory_.TREASURY() == lido.agent;
         if (!expected) revert UnexpectedFactory(address(wrapgateFactory_));
     }
 }

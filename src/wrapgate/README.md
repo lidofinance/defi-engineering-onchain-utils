@@ -6,7 +6,7 @@ Easy Track top-up motions pay allowed recipients in stETH. The registry limit co
 
 ## Contracts
 
-- `Wrapgate` is deployed once per recipient. stETH, wstETH, recipient and treasury are immutables. `wrapAndForward()` wraps the whole stETH balance and transfers the wstETH minted to the recipient. `recoverStETHShares()` moves every stETH share to the treasury. It inherits `AssetRecoverer`.
+- `Wrapgate` is deployed once per recipient. wstETH, recipient and treasury are immutables, and stETH is read from wstETH at deployment. `wrapAndForward()` wraps the whole stETH balance and transfers the wstETH minted to the recipient. `recoverStETHShares()` moves every stETH share to the treasury. It inherits `AssetRecoverer`.
 - `WrapgateFactory` deploys Wrapgates with CREATE2 and a zero salt. The constructor arguments are part of the init code, so `computeAddress(recipient)` returns the address before deployment, and it reverts for a zero recipient as `deploy` does. Every recipient has one Wrapgate address. It inherits `AssetRecoverer`, so tokens sent to the factory by mistake reach the treasury like those sent to a Wrapgate.
 - `AssetRecoverer` in `src/common` is the base of both. Its `recoverERC20(token, amount)` and `recoverEther()` send to `TREASURY` and need `RECOVER_ASSETS_ROLE`. The admin holds `DEFAULT_ADMIN_ROLE` and `RECOVER_ASSETS_ROLE` and is the only account that can grant the role.
 

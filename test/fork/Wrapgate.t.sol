@@ -46,7 +46,7 @@ abstract contract WrapgateForkTest is Test {
         stETH = IStETHFork(lido.stETH);
         wstETH = IERC20(lido.wstETH);
 
-        wrapgateFactory = new WrapgateFactory(lido.stETH, lido.wstETH, lido.voting, lido.trustedCaller, lido.agent);
+        wrapgateFactory = new WrapgateFactory(lido.wstETH, lido.voting, lido.trustedCaller, lido.agent);
         wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
         vm.label(lido.stETH, "stETH");
@@ -56,6 +56,10 @@ abstract contract WrapgateForkTest is Test {
         vm.label(lido.trustedCaller, "trustedCaller");
         vm.label(address(wrapgateFactory), "wrapgateFactory");
         vm.label(address(wrapgate), "wrapgate");
+    }
+
+    function testFork_ConstructorDerivesStETHFromWstETH() external view {
+        assertEq(address(wrapgate.STETH()), lido.stETH, "STETH");
     }
 
     function testFork_DeploySeedsRoles() external view {

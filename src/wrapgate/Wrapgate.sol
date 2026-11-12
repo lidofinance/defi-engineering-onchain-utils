@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0
 pragma solidity 0.8.37;
 
-import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-
 import {AssetRecoverer} from "src/common/AssetRecoverer.sol";
 import {IStETH} from "src/interfaces/IStETH.sol";
 import {IWstETH} from "src/interfaces/IWstETH.sol";
@@ -18,14 +16,11 @@ import {IWstETH} from "src/interfaces/IWstETH.sol";
  *      Easy Track factories that pay the Wrapgate hold `RECOVER_ASSETS_ROLE` from deployment.
  */
 contract Wrapgate is AssetRecoverer {
-    using SafeERC20 for IStETH;
-    using SafeERC20 for IWstETH;
-
     /*//////////////////////////////////////////////////////////////
                               IMMUTABLES
     //////////////////////////////////////////////////////////////*/
 
-    /// @notice stETH token.
+    /// @notice stETH token, read from wstETH at deployment.
     IStETH public immutable STETH;
 
     /// @notice wstETH token.
@@ -63,27 +58,25 @@ contract Wrapgate is AssetRecoverer {
     //////////////////////////////////////////////////////////////*/
 
     /**
-     * @param stETH_ Address of stETH.
-     * @param wstETH_ Address of wstETH.
+     * @param wstETH_ Address of wstETH. `STETH` is read from it.
      * @param recipient_ Receiver of the wstETH.
      * @param admin_ Role admin and holder of `RECOVER_ASSETS_ROLE`, see `AssetRecoverer`.
      * @param trustedCaller_ Holder of `RECOVER_ASSETS_ROLE`, the trusted caller of the Easy Track factories.
      * @param treasury_ Destination of recovered assets, see `AssetRecoverer`.
      */
     constructor(
-        address stETH_,
         address wstETH_,
         address recipient_,
         address admin_,
         address trustedCaller_,
         address treasury_
     ) AssetRecoverer(admin_, treasury_) {
-        if (stETH_ == address(0) || wstETH_ == address(0) || recipient_ == address(0) || trustedCaller_ == address(0)) {
+        if (wstETH_ == address(0) || recipient_ == address(0) || trustedCaller_ == address(0)) {
             revert ZeroAddress();
         }
 
-        STETH = IStETH(stETH_);
         WSTETH = IWstETH(wstETH_);
+        STETH = WSTETH.stETH();
         RECIPIENT = recipient_;
 
         _grantRole(RECOVER_ASSETS_ROLE, trustedCaller_);
@@ -103,15 +96,17 @@ contract Wrapgate is AssetRecoverer {
      */
     function wrapAndForward() external nonReentrant {
         uint256 shares = STETH.sharesOf(address(this));
+
         if (shares == 0) revert NothingToWrap();
 
         uint256 stETHAmount = STETH.getPooledEthBySharesRoundUp(shares);
 
         emit WrappedAndForwarded(stETHAmount, shares);
 
-        STETH.forceApprove(address(WSTETH), stETHAmount);
+        STETH.approve(address(WSTETH), stETHAmount);
+
         uint256 wstETHAmount = WSTETH.wrap(stETHAmount);
-        WSTETH.safeTransfer(RECIPIENT, wstETHAmount);
+        WSTETH.transfer(RECIPIENT, wstETHAmount);
     }
 
     /**
@@ -121,6 +116,7 @@ contract Wrapgate is AssetRecoverer {
      */
     function recoverStETHShares() external nonReentrant onlyRole(RECOVER_ASSETS_ROLE) {
         uint256 shares = STETH.sharesOf(address(this));
+
         if (shares == 0) revert NothingToRecover();
 
         emit StETHSharesRecovered(shares);

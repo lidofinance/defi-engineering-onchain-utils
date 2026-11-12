@@ -9,13 +9,16 @@ import {Test} from "forge-std/Test.sol";
 import {AssetRecoverer} from "src/common/AssetRecoverer.sol";
 import {Wrapgate} from "src/wrapgate/Wrapgate.sol";
 import {WrapgateFactory} from "src/wrapgate/WrapgateFactory.sol";
+import {StETHMock} from "test/mocks/StETHMock.sol";
+import {WstETHMock} from "test/mocks/WstETHMock.sol";
 
 contract WrapgateFactoryTest is Test {
     bytes32 internal constant RECOVER_ASSETS_ROLE = keccak256("RECOVER_ASSETS_ROLE");
     uint256 internal constant TOKEN_AMOUNT = 123 ether;
+    // Share rate of 1.2, as in the Wrapgate suite. The rate plays no role in the factory tests.
+    uint256 internal constant TOTAL_POOLED_ETHER = 1_200_000 ether;
+    uint256 internal constant TOTAL_SHARES = 1_000_000 ether;
 
-    address internal stETH = makeAddr("stETH");
-    address internal wstETH = makeAddr("wstETH");
     address internal admin = makeAddr("admin");
     address internal trustedCaller = makeAddr("trustedCaller");
     address internal treasury = makeAddr("treasury");
@@ -23,42 +26,42 @@ contract WrapgateFactoryTest is Test {
     address internal otherRecipient = makeAddr("otherRecipient");
     address internal stranger = makeAddr("stranger");
 
+    StETHMock internal stETH;
+    WstETHMock internal wstETH;
     WrapgateFactory internal wrapgateFactory;
 
     function setUp() public {
-        wrapgateFactory = new WrapgateFactory(stETH, wstETH, admin, trustedCaller, treasury);
+        stETH = new StETHMock(TOTAL_POOLED_ETHER, TOTAL_SHARES);
+        wstETH = new WstETHMock(stETH);
+        wrapgateFactory = new WrapgateFactory(address(wstETH), admin, trustedCaller, treasury);
 
+        vm.label(address(stETH), "stETH");
+        vm.label(address(wstETH), "wstETH");
         vm.label(address(wrapgateFactory), "wrapgateFactory");
-    }
-
-    function test_RevertWhen_StETHIsZero() external {
-        vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(address(0), wstETH, admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_WstETHIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, address(0), admin, trustedCaller, treasury);
+        new WrapgateFactory(address(0), admin, trustedCaller, treasury);
     }
 
     function test_RevertWhen_AdminIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, wstETH, address(0), trustedCaller, treasury);
+        new WrapgateFactory(address(wstETH), address(0), trustedCaller, treasury);
     }
 
     function test_RevertWhen_TrustedCallerIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, wstETH, admin, address(0), treasury);
+        new WrapgateFactory(address(wstETH), admin, address(0), treasury);
     }
 
     function test_RevertWhen_TreasuryIsZero() external {
         vm.expectRevert(AssetRecoverer.ZeroAddress.selector);
-        new WrapgateFactory(stETH, wstETH, admin, trustedCaller, address(0));
+        new WrapgateFactory(address(wstETH), admin, trustedCaller, address(0));
     }
 
     function test_ConstructorSetsImmutables() external view {
-        assertEq(wrapgateFactory.STETH(), stETH, "STETH");
-        assertEq(wrapgateFactory.WSTETH(), wstETH, "WSTETH");
+        assertEq(wrapgateFactory.WSTETH(), address(wstETH), "WSTETH");
         assertEq(wrapgateFactory.ADMIN(), admin, "ADMIN");
         assertEq(wrapgateFactory.TRUSTED_CALLER(), trustedCaller, "TRUSTED_CALLER");
         assertEq(wrapgateFactory.TREASURY(), treasury, "TREASURY");
@@ -113,8 +116,8 @@ contract WrapgateFactoryTest is Test {
     function test_DeploySetsWrapgateImmutables() external {
         Wrapgate wrapgate = Wrapgate(wrapgateFactory.deploy(recipient));
 
-        assertEq(address(wrapgate.STETH()), stETH, "STETH");
-        assertEq(address(wrapgate.WSTETH()), wstETH, "WSTETH");
+        assertEq(address(wrapgate.STETH()), address(stETH), "STETH");
+        assertEq(address(wrapgate.WSTETH()), address(wstETH), "WSTETH");
         assertEq(wrapgate.RECIPIENT(), recipient, "RECIPIENT");
         assertEq(wrapgate.TREASURY(), treasury, "TREASURY");
     }
@@ -175,7 +178,7 @@ contract WrapgateFactoryTest is Test {
     /// @dev The same arguments deployed directly give the runtime code the factory must leave behind, immutables
     ///      included.
     function _assertWrapgateCode(address wrapgate_) private {
-        Wrapgate directWrapgate = new Wrapgate(stETH, wstETH, recipient, admin, trustedCaller, treasury);
+        Wrapgate directWrapgate = new Wrapgate(address(wstETH), recipient, admin, trustedCaller, treasury);
 
         assertEq(wrapgate_.code, address(directWrapgate).code, "runtime code");
     }
@@ -190,7 +193,7 @@ contract WrapgateFactoryTest is Test {
         bytes32 zeroSalt;
         bytes32 initCodeHash = keccak256(
             bytes.concat(
-                type(Wrapgate).creationCode, abi.encode(stETH, wstETH, recipient_, admin, trustedCaller, treasury)
+                type(Wrapgate).creationCode, abi.encode(address(wstETH), recipient_, admin, trustedCaller, treasury)
             )
         );
         return vm.computeCreate2Address(zeroSalt, initCodeHash, address(wrapgateFactory));
