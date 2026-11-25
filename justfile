@@ -47,3 +47,11 @@ make-fork chain_id=default_chain_id *args:
         exit 1
     fi
     exec anvil --fork-url "${RPC_URL_{{chain_id}}}" --port 8545 --auto-impersonate {{args}}
+
+# Deploy VoteLabels on chain_id for VOTING, the chain's main Voting when unset. args carry the signer and verification flags, for example --account <name> --verify.
+deploy-vote-labels chain_id *args:
+    forge script script/vote-labels/DeployVoteLabels.s.sol --rpc-url {{chain_id}} --broadcast {{args}}
+
+# Print the admin Safe transaction that sets label on vote_ids of VOTE_LABELS, for example '[431,432]' 2.
+set-label-tx chain_id vote_ids label:
+    forge script script/vote-labels/SafeSetVoteLabels.s.sol --rpc-url {{chain_id}} --sig 'run(uint256[],uint8)' '{{vote_ids}}' {{label}}

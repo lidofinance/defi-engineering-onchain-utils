@@ -2,6 +2,10 @@
 
 A hub for small standalone onchain utilities, adapters and helpers around the protocol and DAO operations.
 
+## Utilities
+
+- [VoteLabels](src/vote-labels/README.md) keeps a public list of labels for Lido DAO onchain votes.
+
 ## Development
 
 Requires [Foundry](https://getfoundry.sh). [just](https://github.com/casey/just) is optional, every recipe is one forge command and both forms are listed. Dependencies are git submodules, so clone with `--recurse-submodules` or run `git submodule update --init` after cloning.
