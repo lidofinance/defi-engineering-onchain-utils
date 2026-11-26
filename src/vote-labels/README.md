@@ -9,7 +9,7 @@ Public list of labels for Lido DAO onchain votes. Each Aragon Voting gets its ow
 - A vote below `FIRST_FILTERED_VOTE_ID` was created before deployment. It reads as `Verified` until `ADMIN` labels it, and setting `None` on it restores `Verified`.
 - A vote from `FIRST_FILTERED_VOTE_ID` onward reads as `None` until `ADMIN` labels it.
 
-`ADMIN` labels one vote with `setVoteLabel` or several with `setVoteLabels`, and only votes that already exist on `VOTING`. Vote ids are sequential, so a label on a future id would pass to whoever creates that vote. A batch with one future id reverts as a whole. `voteLabelOf` and `getVoteLabels` return the effective labels.
+`ADMIN` labels one vote with `setVoteLabel` or several with `setVoteLabels`, and only votes that already exist on `VOTING`. Vote ids are sequential, so a label on a future id would pass to whoever creates that vote. A batch with one future id reverts as a whole. `getVoteLabel` and `getVoteLabels` return the effective labels.
 
 The contract reads nothing from Voting except `votesLength` and cannot affect any vote. Labels do not represent a position of the Lido DAO or Lido contributors on any vote.
 
@@ -18,8 +18,8 @@ The contract reads nothing from Voting except `votesLength` and cannot affect an
 | Voting                                                    | Network | Admin                                        | VoteLabels                                   |
 | --------------------------------------------------------- | ------- | -------------------------------------------- | -------------------------------------------- |
 | `0x2e59A20f205bB85a89C53f1936454680651E618e`              | mainnet | `0x0B18dC85216A5e531b6e25B342F66DdF84fA5Fcd` | not deployed yet                             |
-| `0x49B3512c44891bef83F8967d075121Bd1b07a01B`              | Hoodi   | `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A` | `0xDDBA0243f1e46283A67EAAa50f08672e739D363B` |
-| `0x15379d72Ec5Ff5635F5148d6e0F4a4Dcf8756636`, test Voting | Hoodi   | `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A` | `0xa6Ab395F76a9734c4Dbee433548BA1eFC3BC316a` |
+| `0x49B3512c44891bef83F8967d075121Bd1b07a01B`              | Hoodi   | `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A` | `0x6CEece915Ca2745c172Dcf446ff36D8e7fD46c7c` |
+| `0x15379d72Ec5Ff5635F5148d6e0F4a4Dcf8756636`, test Voting | Hoodi   | `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A` | `0x264aEc065Ce1598642bd93479E384D7Ce277Bb8c` |
 
 [`script/LidoAddresses.sol`](../../script/LidoAddresses.sol) holds the Voting addresses. [`script/vote-labels/VoteLabelsAddresses.sol`](../../script/vote-labels/VoteLabelsAddresses.sol) holds the test Voting and the admins.
 

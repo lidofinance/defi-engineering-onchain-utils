@@ -48,14 +48,14 @@ contract VoteLabelsTest is Test {
         new VoteLabels(address(voting), address(0));
     }
 
-    function test_voteLabelOf_defaults() public {
+    function test_getVoteLabel_defaults() public {
         uint256 newVoteId = voting.newVote();
 
-        assertEq(uint8(labels.voteLabelOf(0)), uint8(VoteLabels.Label.Verified));
-        assertEq(uint8(labels.voteLabelOf(VOTES_BEFORE_DEPLOY - 1)), uint8(VoteLabels.Label.Verified));
-        assertEq(uint8(labels.voteLabelOf(newVoteId)), uint8(VoteLabels.Label.None));
-        assertEq(uint8(labels.voteLabelOf(newVoteId + 1)), uint8(VoteLabels.Label.None));
-        assertEq(uint8(labels.voteLabelOf(type(uint256).max)), uint8(VoteLabels.Label.None));
+        assertEq(uint8(labels.getVoteLabel(0)), uint8(VoteLabels.Label.Verified));
+        assertEq(uint8(labels.getVoteLabel(VOTES_BEFORE_DEPLOY - 1)), uint8(VoteLabels.Label.Verified));
+        assertEq(uint8(labels.getVoteLabel(newVoteId)), uint8(VoteLabels.Label.None));
+        assertEq(uint8(labels.getVoteLabel(newVoteId + 1)), uint8(VoteLabels.Label.None));
+        assertEq(uint8(labels.getVoteLabel(type(uint256).max)), uint8(VoteLabels.Label.None));
     }
 
     function test_setVoteLabel_labelsNewVoteAndEmits() public {
@@ -66,17 +66,19 @@ contract VoteLabelsTest is Test {
         vm.prank(admin);
         labels.setVoteLabel(voteId, VoteLabels.Label.Verified);
 
-        assertEq(uint8(labels.voteLabelOf(voteId)), uint8(VoteLabels.Label.Verified));
+        assertEq(uint8(labels.getVoteLabel(voteId)), uint8(VoteLabels.Label.Verified));
     }
 
     function test_setVoteLabel_noneRevokesLabel() public {
         uint256 voteId = voting.newVote();
         vm.startPrank(admin);
-        labels.setVoteLabel(voteId, VoteLabels.Label.Flagged);
-        labels.setVoteLabel(voteId, VoteLabels.Label.None);
-        vm.stopPrank();
 
-        assertEq(uint8(labels.voteLabelOf(voteId)), uint8(VoteLabels.Label.None));
+        labels.setVoteLabel(voteId, VoteLabels.Label.Flagged);
+        assertEq(uint8(labels.getVoteLabel(voteId)), uint8(VoteLabels.Label.Flagged));
+
+        labels.setVoteLabel(voteId, VoteLabels.Label.None);
+        assertEq(uint8(labels.getVoteLabel(voteId)), uint8(VoteLabels.Label.None));
+        vm.stopPrank();
     }
 
     function test_setVoteLabel_overridesAndRestoresPreDeployDefault() public {
@@ -84,10 +86,10 @@ contract VoteLabelsTest is Test {
         vm.startPrank(admin);
 
         labels.setVoteLabel(voteId, VoteLabels.Label.Flagged);
-        assertEq(uint8(labels.voteLabelOf(voteId)), uint8(VoteLabels.Label.Flagged));
+        assertEq(uint8(labels.getVoteLabel(voteId)), uint8(VoteLabels.Label.Flagged));
 
         labels.setVoteLabel(voteId, VoteLabels.Label.None);
-        assertEq(uint8(labels.voteLabelOf(voteId)), uint8(VoteLabels.Label.Verified));
+        assertEq(uint8(labels.getVoteLabel(voteId)), uint8(VoteLabels.Label.Verified));
         vm.stopPrank();
     }
 
@@ -118,7 +120,7 @@ contract VoteLabelsTest is Test {
         voting.newVote();
         vm.prank(admin);
         labels.setVoteLabel(voteId, VoteLabels.Label.Verified);
-        assertEq(uint8(labels.voteLabelOf(voteId)), uint8(VoteLabels.Label.Verified));
+        assertEq(uint8(labels.getVoteLabel(voteId)), uint8(VoteLabels.Label.Verified));
     }
 
     function test_setVoteLabels_labelsEachVoteAndEmits() public {
@@ -135,7 +137,7 @@ contract VoteLabelsTest is Test {
         labels.setVoteLabels(ids, VoteLabels.Label.Flagged);
 
         for (uint256 i = 0; i < ids.length; ++i) {
-            assertEq(uint8(labels.voteLabelOf(ids[i])), uint8(VoteLabels.Label.Flagged));
+            assertEq(uint8(labels.getVoteLabel(ids[i])), uint8(VoteLabels.Label.Flagged));
         }
     }
 
@@ -156,7 +158,7 @@ contract VoteLabelsTest is Test {
         vm.prank(admin);
         labels.setVoteLabels(ids, VoteLabels.Label.Flagged);
 
-        assertEq(uint8(labels.voteLabelOf(ids[0])), uint8(VoteLabels.Label.None));
+        assertEq(uint8(labels.getVoteLabel(ids[0])), uint8(VoteLabels.Label.None));
     }
 
     function test_getVoteLabels_mixedIds() public {

@@ -15,14 +15,10 @@ interface IVoting {
  * Labels do not represent a position of the Lido DAO or Lido contributors on any vote.
  */
 contract VoteLabels {
-    /**
-     * @notice Thrown when a constructor argument is the zero address.
-     */
+    /// @notice Thrown when a constructor argument is the zero address.
     error ZeroAddress();
 
-    /**
-     * @notice Thrown when the caller is not `ADMIN`.
-     */
+    /// @notice Thrown when the caller is not `ADMIN`.
     error NotAdmin();
 
     /**
@@ -54,7 +50,8 @@ contract VoteLabels {
     /// @notice The only account allowed to set labels.
     address public immutable ADMIN;
 
-    mapping(uint256 voteId => Label) internal _voteLabels;
+    /// @notice Stored label of each vote. Read through `getVoteLabel`, which applies the `Verified` default.
+    mapping(uint256 voteId => Label) private _voteLabels;
 
     /**
      * @param voting Aragon Voting address.
@@ -85,7 +82,7 @@ contract VoteLabels {
     function setVoteLabels(uint256[] calldata voteIds, Label label) external {
         if (msg.sender != ADMIN) revert NotAdmin();
         uint256 votesLength = VOTING.votesLength();
-        for (uint256 i = 0; i < voteIds.length; ++i) {
+        for (uint256 i; i < voteIds.length; ++i) {
             _setVoteLabel(voteIds[i], label, votesLength);
         }
     }
@@ -95,7 +92,7 @@ contract VoteLabels {
      * @param voteId Vote id. An id that does not exist returns `None`.
      * @return label The stored label, or `Verified` for an unlabelled vote below `FIRST_FILTERED_VOTE_ID`.
      */
-    function voteLabelOf(uint256 voteId) public view returns (Label label) {
+    function getVoteLabel(uint256 voteId) public view returns (Label label) {
         label = _voteLabels[voteId];
         if (label == Label.None && voteId < FIRST_FILTERED_VOTE_ID) label = Label.Verified;
     }
@@ -103,12 +100,12 @@ contract VoteLabels {
     /**
      * @notice Returns the effective labels of several votes in one call.
      * @param voteIds Vote ids, in any order.
-     * @return labels `voteLabelOf` for each id, in the same order.
+     * @return labels `getVoteLabel` for each id, in the same order.
      */
     function getVoteLabels(uint256[] calldata voteIds) external view returns (Label[] memory labels) {
         labels = new Label[](voteIds.length);
-        for (uint256 i = 0; i < voteIds.length; ++i) {
-            labels[i] = voteLabelOf(voteIds[i]);
+        for (uint256 i; i < voteIds.length; ++i) {
+            labels[i] = getVoteLabel(voteIds[i]);
         }
     }
 
