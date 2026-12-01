@@ -1,6 +1,6 @@
 # VoteLabels mainnet deploy plan
 
-- Commit: `81d7bc2b57d70a0ef72be46766cfae2670ff77a9`
+- Commit: `db0b459f607a66f939e6f3291adb9773b4fa68f9`
 
 # Parameters
 
