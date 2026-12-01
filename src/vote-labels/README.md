@@ -17,7 +17,7 @@ The contract reads nothing from Voting except `votesLength` and cannot affect an
 
 | Voting                                                    | Network | Admin                                        | VoteLabels                                   |
 | --------------------------------------------------------- | ------- | -------------------------------------------- | -------------------------------------------- |
-| `0x2e59A20f205bB85a89C53f1936454680651E618e`              | mainnet | `0x0B18dC85216A5e531b6e25B342F66DdF84fA5Fcd` | not deployed yet                             |
+| `0x2e59A20f205bB85a89C53f1936454680651E618e`              | mainnet | `0x0B18dC85216A5e531b6e25B342F66DdF84fA5Fcd` | `0x8dB97fbb4d7468c264DA42F0544c53bACCBD0a42` |
 | `0x49B3512c44891bef83F8967d075121Bd1b07a01B`              | Hoodi   | `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A` | `0x6CEece915Ca2745c172Dcf446ff36D8e7fD46c7c` |
 | `0x15379d72Ec5Ff5635F5148d6e0F4a4Dcf8756636`, test Voting | Hoodi   | `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A` | `0x264aEc065Ce1598642bd93479E384D7Ce277Bb8c` |
 
