@@ -1,12 +1,6 @@
 # Defi Engineering Onchain Utilities
 
-A hub for small standalone onchain utilities, adapters and helpers around the protocol and DAO operations.
-
-## Utilities
-
-- [Wrapgate](src/wrapgate/README.md) receives Easy Track stETH top-ups and forwards them as wstETH to a fixed recipient.
-
-Code shared between utilities lives in `src/common`, the asset recovery base, and `src/interfaces`, the Lido token interfaces. Each utility's specification and audit scope live under `docs/<utility>`, for example [docs/wrapgate](docs/wrapgate/).
+A hub for small standalone onchain code: utilities, adapters and helpers around the protocol and DAO operations.
 
 ## Development
 
@@ -14,18 +8,18 @@ Requires [Foundry](https://getfoundry.sh). [just](https://github.com/casey/just)
 
 Chains are identified by chain id everywhere, `1` for mainnet and `560048` for Hoodi. Copy `.env.example` to `.env` and fill `RPC_URL_<chain id>` for mainnet, Hoodi or both, the Etherscan key and the default fork chain. forge and just load the file on their own, and each `RPC_URL_<chain id>` doubles as the `--rpc-url` alias of its chain.
 
-| Task | just | forge |
-|---|---|---|
-| Build with contract sizes | `just build` | `forge build --sizes` |
-| Every test suite | `just test` | `forge test` |
-| Unit tests | `just test-unit` | `FOUNDRY_PROFILE=unit forge test` |
-| Fork tests on mainnet and Hoodi, each when its RPC URL is set | `just test-fork` | `FOUNDRY_PROFILE=fork forge test -vvv` |
-| Integration tests on a mainnet fork | `just test-integration` | `FOUNDRY_PROFILE=integration forge test -vvv` |
-| Fork tests, then integration tests | `just test-rpc` | the two commands above |
-| Format | `just fmt` | `forge fmt` |
-| Format and lint check | `just check` | `forge fmt --check && forge lint` |
-| Local anvil fork of `CHAIN_ID`, Hoodi by default | `just make-fork` | `anvil --fork-url $RPC_URL_560048 --port 8545 --auto-impersonate` |
-| Local anvil fork of mainnet | `just make-fork 1` | `anvil --fork-url $RPC_URL_1 --port 8545 --auto-impersonate` |
+| Task                                                          | just                    | forge                                                             |
+| ------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------- |
+| Build with contract sizes                                     | `just build`            | `forge build --sizes`                                             |
+| Every test suite                                              | `just test`             | `forge test`                                                      |
+| Unit tests                                                    | `just test-unit`        | `FOUNDRY_PROFILE=unit forge test`                                 |
+| Fork tests on mainnet and Hoodi, each when its RPC URL is set | `just test-fork`        | `FOUNDRY_PROFILE=fork forge test -vvv`                            |
+| Integration tests on a mainnet fork                           | `just test-integration` | `FOUNDRY_PROFILE=integration forge test -vvv`                     |
+| Fork tests, then integration tests                            | `just test-rpc`         | the two commands above                                            |
+| Format                                                        | `just fmt`              | `forge fmt`                                                       |
+| Format and lint check                                         | `just check`            | `forge fmt --check && forge lint`                                 |
+| Local anvil fork of `CHAIN_ID`, Hoodi by default              | `just make-fork`        | `anvil --fork-url $RPC_URL_560048 --port 8545 --auto-impersonate` |
+| Local anvil fork of mainnet                                   | `just make-fork 1`      | `anvil --fork-url $RPC_URL_1 --port 8545 --auto-impersonate`      |
 
 `just` alone builds and runs the unit tests. Deployment commands are documented with each utility.
 

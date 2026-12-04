@@ -8,7 +8,6 @@ cache = true
 cache_path = "cache"
 
 solc = "0.8.37"
-# Pinned so the Wrapgate init code embedded in the factory does not drift with the forge default.
 evm_version = "osaka"
 optimizer = true
 optimizer_runs = 20_000

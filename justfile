@@ -62,3 +62,11 @@ deploy-factory chain_id *args:
 # Deploy a Wrapgate on chain_id and print the add-recipient calldata. Reads WRAPGATE_FACTORY, RECIPIENT and TITLE.
 deploy-wrapgate chain_id *args:
     forge script script/wrapgate/DeployWrapgate.s.sol --rpc-url {{chain_id}} --broadcast {{args}}
+    
+# Deploy VoteLabels on chain_id for VOTING, the chain's main Voting when unset. args carry the signer and verification flags, for example --account <name> --verify.
+deploy-vote-labels chain_id *args:
+    forge script script/vote-labels/DeployVoteLabels.s.sol --rpc-url {{chain_id}} --broadcast {{args}}
+
+# Print the admin Safe transaction that sets label on vote_ids of VOTE_LABELS, for example '[431,432]' 2.
+set-label-tx chain_id vote_ids label:
+    forge script script/vote-labels/SafeSetVoteLabels.s.sol --rpc-url {{chain_id}} --sig 'run(uint256[],uint8)' '{{vote_ids}}' {{label}}
