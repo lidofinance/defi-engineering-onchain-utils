@@ -9,7 +9,7 @@
 - Developed in [Foundry 1.8.3](https://github.com/foundry-rs/foundry/releases/tag/v1.8.3)
 - Depends on [OpenZeppelin Contracts 5.6.1](https://github.com/OpenZeppelin/openzeppelin-contracts/tree/v5.6.1) for `AccessControlEnumerable`, `ReentrancyGuardTransient`, `SafeERC20` and `Address`
 
-**Final commit**: [b143d7b](https://github.com/lidofinance/defi-engineering-onchain-utils/pull/1/commits/b143d7b39c13348420486378fa3b8f387069c429)
+**Final commit**: [3f1d05d](https://github.com/lidofinance/defi-engineering-onchain-utils/pull/1/commits/3f1d05d7928f23751153fed01f9b25ce58245d7a)
 
 ## Context
 
@@ -29,8 +29,8 @@ On mainnet the admin is the Aragon Voting contract, the trusted caller is the Re
 
 ## Scope
 
-- [`Wrapgate`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/b143d7b39c13348420486378fa3b8f387069c429/src/wrapgate/Wrapgate.sol)
-- [`WrapgateFactory`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/b143d7b39c13348420486378fa3b8f387069c429/src/wrapgate/WrapgateFactory.sol)
-- [`AssetRecoverer`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/b143d7b39c13348420486378fa3b8f387069c429/src/common/AssetRecoverer.sol)
+- [`Wrapgate`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/3f1d05d7928f23751153fed01f9b25ce58245d7a/src/wrapgate/Wrapgate.sol)
+- [`WrapgateFactory`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/3f1d05d7928f23751153fed01f9b25ce58245d7a/src/wrapgate/WrapgateFactory.sol)
+- [`AssetRecoverer`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/3f1d05d7928f23751153fed01f9b25ce58245d7a/src/common/AssetRecoverer.sol)
 
 Total new LOC: **~115**, excluding comments and blank lines.
