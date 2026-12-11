@@ -68,7 +68,7 @@ contract WrapgateFactory is AssetRecoverer {
         address trustedCaller_,
         address treasury_
     ) AssetRecoverer(admin_, treasury_) {
-        if (wstETH_ == address(0) || admin_ == address(0) || trustedCaller_ == address(0)) {
+        if (wstETH_ == address(0) || trustedCaller_ == address(0)) {
             revert ZeroAddress();
         }
 
