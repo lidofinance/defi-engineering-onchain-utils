@@ -29,8 +29,8 @@ On mainnet the admin is the Aragon Voting contract, the trusted caller is the Re
 
 ## Scope
 
-- [`Wrapgate`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/feat/add-wrapgate/src/wrapgate/Wrapgate.sol)
-- [`WrapgateFactory`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/feat/add-wrapgate/src/wrapgate/WrapgateFactory.sol)
-- [`AssetRecoverer`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/feat/add-wrapgate/src/common/AssetRecoverer.sol)
+- [`Wrapgate`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/b143d7b39c13348420486378fa3b8f387069c429/src/wrapgate/Wrapgate.sol)
+- [`WrapgateFactory`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/b143d7b39c13348420486378fa3b8f387069c429/src/wrapgate/WrapgateFactory.sol)
+- [`AssetRecoverer`](https://github.com/lidofinance/defi-engineering-onchain-utils/blob/b143d7b39c13348420486378fa3b8f387069c429/src/common/AssetRecoverer.sol)
 
 Total new LOC: **~115**, excluding comments and blank lines.

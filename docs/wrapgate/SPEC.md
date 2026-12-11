@@ -159,7 +159,7 @@ The DAO vote, the Agent, the trusted caller and the Lido core contracts are trus
 
 ### Deployment
 
-1. Deploy `WrapgateFactory` with `DeployWrapgateFactory.s.sol`, which takes wstETH, the Voting contract, the trusted caller and the Agent from `script/LidoAddresses.sol`. Record the address in the deployments table of the README.
+1. Deploy `WrapgateFactory` with `DeployWrapgateFactory.s.sol`, which takes wstETH, the Voting contract, the trusted caller and the Agent from `script/LidoAddresses.sol`. See Scripts for what it checks. Record the address in the deployments table of the README.
 2. Deploy a Wrapgate per recipient with `DeployWrapgate.s.sol`, which prints the add-recipient calldata. Run on a deployed Wrapgate, it skips the broadcast and prints the calldata again. See Scripts for what it checks.
 3. Create the add-recipient motion with that calldata.
 4. Top-up motions and `wrapAndForward()` follow.
@@ -383,7 +383,7 @@ constructor(address wstETH_, address admin_, address trustedCaller_, address tre
     AssetRecoverer(admin_, treasury_)
 ```
 
-- Reverts `ZeroAddress` when any of `wstETH_`, `admin_`, `trustedCaller_` or `treasury_` is zero.
+- Reverts `ZeroAddress` when `wstETH_` or `trustedCaller_` is zero. The base checks `admin_` and `treasury_`.
 - The admin is the only holder of the factory's roles.
 
 #### `deploy`
@@ -420,5 +420,5 @@ error AlreadyDeployed(address wrapgate);
 ### Scripts
 
 - `script/LidoAddresses.sol` holds `lidoAddresses(chainId)`, which returns stETH, wstETH, Voting, Agent and the trusted caller for mainnet and Hoodi and reverts `UnsupportedChain` otherwise.
-- `script/wrapgate/DeployWrapgateFactory.s.sol` deploys `WrapgateFactory` with the Lido addresses, mainnet or Hoodi. The signer comes from the forge flags.
+- `script/wrapgate/DeployWrapgateFactory.s.sol` deploys `WrapgateFactory` with the Lido addresses, mainnet or Hoodi. Before the broadcast it reverts `UnexpectedStETH` when `stETH()` of the recorded wstETH differs from the recorded stETH. The signer comes from the forge flags.
 - `script/wrapgate/DeployWrapgate.s.sol` reads `WRAPGATE_FACTORY`, `RECIPIENT` and `TITLE` from the environment. It reverts `UnexpectedFactory` when the factory's `WSTETH`, `ADMIN`, `TRUSTED_CALLER` or `TREASURY` differ from the Lido addresses. It asks the factory for `computeAddress`, deploys when the address holds no code, and prints `abi.encode(wrapgate, title)` as the add-recipient calldata.

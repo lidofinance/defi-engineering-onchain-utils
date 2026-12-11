@@ -56,7 +56,7 @@ Take the factory address from the table above and run every check against it. A 
 
 `chain_id` is `1` for mainnet or `560048` for Hoodi. It is the `--rpc-url` alias, resolved from `RPC_URL_<chain id>`, and `script/LidoAddresses.sol` selects the Lido addresses by the same id. Verification uses `ETHERSCAN_API_KEY` and is requested with `--verify`. The signer comes from the forge flags after the chain id, for example `--account <name>` or `--ledger`. Each command is shown as the just recipe and as the forge command it runs.
 
-Deploy the factory with the Lido addresses, mainnet or Hoodi:
+Deploy the factory with the Lido addresses, mainnet or Hoodi. The script checks that the recorded wstETH reports the recorded stETH.
 
 ```shell
 just deploy-factory 560048 --account <name> --verify
