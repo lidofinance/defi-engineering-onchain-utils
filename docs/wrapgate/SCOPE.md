@@ -9,7 +9,7 @@
 - Developed in [Foundry 1.8.3](https://github.com/foundry-rs/foundry/releases/tag/v1.8.3)
 - Depends on [OpenZeppelin Contracts 5.6.1](https://github.com/OpenZeppelin/openzeppelin-contracts/tree/v5.6.1) for `AccessControlEnumerable`, `ReentrancyGuardTransient`, `SafeERC20` and `Address`
 
-**Final commit**: to be set when the branch is frozen.
+**Final commit**: [b143d7b](https://github.com/lidofinance/defi-engineering-onchain-utils/pull/1/commits/b143d7b39c13348420486378fa3b8f387069c429)
 
 ## Context
 
