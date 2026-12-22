@@ -1,4 +1,6 @@
-# Wrapgate mainnet deploy plan
+# WrapgateFactory mainnet deploy plan: Rewards Share Program
+
+This plan covers the Rewards Share Program factory only. A `WrapgateFactory` is tied to one committee through its immutable `trustedCaller`, so another committee needs its own factory and its own plan.
 
 - Commit: `3f1d05d7928f23751153fed01f9b25ce58245d7a`
 - Deployed on 2026-12-22, `WrapgateFactory`: [`0xDDBA0243f1e46283A67EAAa50f08672e739D363B`](https://etherscan.io/address/0xDDBA0243f1e46283A67EAAa50f08672e739D363B)
