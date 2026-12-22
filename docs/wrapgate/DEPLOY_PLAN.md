@@ -23,8 +23,8 @@ git diff 3f1d05d7928f23751153fed01f9b25ce58245d7a 28c81fe -- src lib script foun
 - [x] Deployer EOA `0x738FADb2bCCd248aA2E71D6189b365aCcf1e08b3` funded
 - [x] The `git diff` between the pinned commit and `28c81fe`, the commit deployed from, prints nothing
 - [x] `.env` has `RPC_URL_1` and `ETHERSCAN_API_KEY`, `GITHUB_API_TOKEN` is at hand
-- [x] `diffyscan` installed, lidofinance/diffyscan at `c39893db016e744cba9faa792566337a2dfc4ebe` (on Apple Silicon, Rosetta installed)
-- [x] `state-mate` checkout available, lidofinance/state-mate at `7ba30665894ac3a9e317f91109a67ff9b200c3f5`
+- [x] `diffyscan` installed, [lidofinance/diffyscan](https://github.com/lidofinance/diffyscan) at `c39893db016e744cba9faa792566337a2dfc4ebe`
+- [x] `state-mate` checkout available, [lidofinance/state-mate](https://github.com/lidofinance/state-mate) at `7ba30665894ac3a9e317f91109a67ff9b200c3f5`
 
 # Deploy on mainnet fork
 
@@ -70,7 +70,7 @@ forge verify-bytecode 0xDDBA0243f1e46283A67EAAa50f08672e739D363B WrapgateFactory
 ```
 
 - [x] Creation and runtime code match with status full
-- [x] `<FACTORY>` set in `configs/wrapgate/mainnet/config.yaml` of lidofinance/diffyscan and `configs/wrapgate/mainnet/wrapgate.yaml` of lidofinance/state-mate
+- [x] `0xDDBA0243f1e46283A67EAAa50f08672e739D363B` set in `configs/wrapgate/mainnet/config.yaml` of [lidofinance/diffyscan](https://github.com/lidofinance/diffyscan) and `configs/lido/mainnet/lido-et.yaml` of [lidofinance/state-mate](https://github.com/lidofinance/state-mate)
 
 From the diffyscan checkout, with `REMOTE_RPC_URL`, `ETHERSCAN_EXPLORER_TOKEN` and `GITHUB_API_TOKEN` set:
 
@@ -84,10 +84,10 @@ uv run diffyscan configs/wrapgate/mainnet/config.yaml
 From the state-mate checkout, with `ETH_RPC_URL` and `ETHERSCAN_TOKEN` set:
 
 ```shell
-yarn start configs/wrapgate/mainnet/wrapgate.yaml
+yarn start configs/lido/mainnet/lido-et.yaml -o l1/WrapgateFactoryRewardsShare
 ```
 
 - [x] All checks passed, none failed
 - [x] Deployments table in [`src/wrapgate/README.md`](../../src/wrapgate/README.md) updated
 - [x] `broadcast/DeployWrapgateFactory.s.sol/1/run-latest.json` committed
-- [ ] PRs with the configs opened in lidofinance/diffyscan and lidofinance/state-mate, state-mate with `abis.json.gz` and the CI matrix entry
+- [x] PRs with the configs opened in [lidofinance/diffyscan](https://github.com/lidofinance/diffyscan) and [lidofinance/state-mate](https://github.com/lidofinance/state-mate)
