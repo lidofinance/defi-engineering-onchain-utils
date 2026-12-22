@@ -29,10 +29,10 @@ Easy Track top-up motions pay allowed recipients in stETH. The registry limit co
 
 ## Deployments
 
-| Contract          | Network | Address          |
-| ----------------- | ------- | ---------------- |
-| `WrapgateFactory` | mainnet | not deployed yet |
-| `WrapgateFactory` | Hoodi   | not deployed yet |
+| Contract          | Network | Address                                      |
+| ----------------- | ------- | -------------------------------------------- |
+| `WrapgateFactory` | mainnet | `0xDDBA0243f1e46283A67EAAa50f08672e739D363B` |
+| `WrapgateFactory` | Hoodi   | `0x8F85aE8708d82603E3876e52A5bCdf8A2e4257eA` |
 
 The Rewards Share stETH program on mainnet has the registry `0xdc7300622948a7AdaF339783F6991F9cdDD79776` and the trusted caller `0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C`. The Sandbox stETH program on Hoodi has the registry `0x7E33f2192c2cEC339493B9193110BC0510d6CBD2` and the trusted caller `0x418B816A7c3ecA151A31d98e30aa7DAa33aBf83A`. The factory on each chain carries that chain's trusted caller.
 
@@ -72,6 +72,15 @@ WRAPGATE_FACTORY=<factory> RECIPIENT=<recipient> TITLE="<title>" \
 
 WRAPGATE_FACTORY=<factory> RECIPIENT=<recipient> TITLE="<title>" \
   forge script script/wrapgate/DeployWrapgate.s.sol --rpc-url 560048 --broadcast --account <name> --verify
+```
+
+Verify a Wrapgate on Etherscan, for example one deployed from the Etherscan UI. The recipe reads the constructor arguments from the Wrapgate and takes the admin and the trusted caller from the holders of `RECOVER_ASSETS_ROLE`, so run it before any role change.
+
+```shell
+just verify-wrapgate 560048 <wrapgate>
+
+forge verify-contract <wrapgate> src/wrapgate/Wrapgate.sol:Wrapgate --chain 560048 --verifier etherscan --watch --retries 10 --delay 30 \
+  --constructor-args $(cast abi-encode 'f(address,address,address,address,address)' <wstETH> <recipient> <admin> <trustedCaller> <treasury>)
 ```
 
 ### Local fork
