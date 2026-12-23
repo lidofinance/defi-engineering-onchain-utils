@@ -15,6 +15,19 @@ This plan covers the Rewards Share Program factory only. A `WrapgateFactory` is 
 | `trustedCaller` (Rewards Share committee ms) | `0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C` |
 | `treasury` (Agent)                           | `0x3e40D73EB977Dc6a537aF587D48316feE66E9C8c` |
 
+# Wrapgate recipient
+
+`0xCE32D238876f1Dfb9f196e4D47Cfa9fF3a29F337` received wstETH from the committee multisig `0xe2A682A9722354D825d1BbDF372cC86B2ea82c8C` four times before the `Wrapgate` was deployed. Each time an Easy Track motion topped up the multisig with stETH from the treasury, then the multisig wrapped stETH and sent the wstETH in one transaction.
+
+| Paid | Easy Track motion | stETH wrapped | wstETH sent |
+| --- | --- | --- | --- |
+| 2026-09-15 | [1169, 1 stETH](https://etherscan.io/tx/0x3ad2a186a2339da300ba8fa80196217493de648dae0fc1811405545566e6ac5c) | 0.73733 | [0.592698848771919566](https://etherscan.io/tx/0x5ef1a9713fba120953b7e62566217b781e0aa2673e9b9a1a0861f3bbefa4668d) |
+| 2026-10-15 | [1202, 1.711 stETH](https://etherscan.io/tx/0xa6f13c9293ac0d83ea3a59eda3f05ee004499077a2d0d9782dbe08e7cdf3b9f9) | 2.16012 | [1.733203379571567091](https://etherscan.io/tx/0x1d8567bb82acda6ff860eb61ca19e5ab3269cbc996ffd6f75da0d8aef58f7ae5) |
+| 2026-11-13 | [1215, 5.1636 stETH](https://etherscan.io/tx/0x0c3614063039f5c2d9ef94e7b3669317c6c24d54fa727a94d2157d2865258317) | 5.1636 | [4.133700221227175504](https://etherscan.io/tx/0x58cf60104a219851e602804c374de8187164630c211ef72b15f9eb167829e883) |
+| 2026-12-17 | [1235, 4.3531 stETH](https://etherscan.io/tx/0xb40aef875650e9b0f2e6b0746d809ae20a6bade75d82109e97c640b035256ff1) | 4.353058 | [3.476585370788060091](https://etherscan.io/tx/0xf68d26574bce494ab62fc2518c8a8f8bbf3b52a0b88bdff83b2f009c67a2f061) |
+
+The October payment also used stETH left from earlier top-ups, the first of them [motion 1127](https://etherscan.io/tx/0x0e83b138ed13ea60170b384f520ea7fccbba2709bb8dd12cf85312d79dc6d643).
+
 # Pre-checks
 
 ```shell
@@ -92,3 +105,13 @@ yarn start configs/lido/mainnet/lido-et.yaml -o l1/WrapgateFactoryRewardsShare
 - [x] Deployments table in [`src/wrapgate/README.md`](../../src/wrapgate/README.md) updated
 - [x] `broadcast/DeployWrapgateFactory.s.sol/1/run-latest.json` committed
 - [x] PRs with the configs opened in [lidofinance/diffyscan](https://github.com/lidofinance/diffyscan) and [lidofinance/state-mate](https://github.com/lidofinance/state-mate)
+
+For the `Wrapgate`:
+
+```shell
+cast call 0x8Afc7b4611a1b50055c7FBaAEd6336655618DDe9 'RECIPIENT()(address)' --rpc-url 1
+cast call 0xDDBA0243f1e46283A67EAAa50f08672e739D363B 'computeAddress(address)(address)' 0xCE32D238876f1Dfb9f196e4D47Cfa9fF3a29F337 --rpc-url 1
+```
+
+- [x] `RECIPIENT` returns `0xCE32D238876f1Dfb9f196e4D47Cfa9fF3a29F337`
+- [x] `computeAddress` returns `0x8Afc7b4611a1b50055c7FBaAEd6336655618DDe9`
