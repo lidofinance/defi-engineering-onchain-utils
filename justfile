@@ -62,6 +62,20 @@ deploy-factory chain_id *args:
 # Deploy a Wrapgate on chain_id and print the add-recipient calldata. Reads WRAPGATE_FACTORY, RECIPIENT and TITLE.
 deploy-wrapgate chain_id *args:
     forge script script/wrapgate/DeployWrapgate.s.sol --rpc-url {{chain_id}} --broadcast {{args}}
+
+# Verify a Wrapgate on Etherscan, for example one deployed from the Etherscan UI. Constructor arguments are read from the Wrapgate, the admin and the trusted caller as the first and second holders of RECOVER_ASSETS_ROLE.
+verify-wrapgate chain_id wrapgate *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    read_wrapgate() { cast call {{wrapgate}} "$@" --rpc-url {{chain_id}}; }
+    role=$(cast keccak RECOVER_ASSETS_ROLE)
+    wsteth=$(read_wrapgate 'WSTETH()(address)')
+    recipient=$(read_wrapgate 'RECIPIENT()(address)')
+    admin=$(read_wrapgate 'getRoleMember(bytes32,uint256)(address)' "$role" 0)
+    trusted_caller=$(read_wrapgate 'getRoleMember(bytes32,uint256)(address)' "$role" 1)
+    treasury=$(read_wrapgate 'TREASURY()(address)')
+    forge verify-contract {{wrapgate}} src/wrapgate/Wrapgate.sol:Wrapgate --chain {{chain_id}} --verifier etherscan --watch --retries 10 --delay 30 \
+        --constructor-args "$(cast abi-encode 'f(address,address,address,address,address)' "$wsteth" "$recipient" "$admin" "$trusted_caller" "$treasury")" {{args}}
     
 # Deploy VoteLabels on chain_id for VOTING, the chain's main Voting when unset. args carry the signer and verification flags, for example --account <name> --verify.
 deploy-vote-labels chain_id *args:
