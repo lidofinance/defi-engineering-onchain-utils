@@ -4,6 +4,7 @@ This plan covers the Rewards Share Program factory only. A `WrapgateFactory` is 
 
 - Commit: `3f1d05d7928f23751153fed01f9b25ce58245d7a`
 - Deployed on 2026-12-22, `WrapgateFactory`: [`0xDDBA0243f1e46283A67EAAa50f08672e739D363B`](https://etherscan.io/address/0xDDBA0243f1e46283A67EAAa50f08672e739D363B)
+- Deployed on 2026-12-22, `Wrapgate` for recipient `0xCE32D238876f1Dfb9f196e4D47Cfa9fF3a29F337`: [`0x8Afc7b4611a1b50055c7FBaAEd6336655618DDe9`](https://etherscan.io/address/0x8Afc7b4611a1b50055c7FBaAEd6336655618DDe9)
 
 # Parameters
 
