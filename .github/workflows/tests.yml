@@ -44,8 +44,8 @@ jobs:
       - name: Unit tests
         run: FOUNDRY_PROFILE=unit forge test -vvv
 
-  fork:
-    name: Fork
+  integration:
+    name: Fork and Integration
     needs: unit
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -67,10 +67,13 @@ jobs:
         with:
           version: v1.8.3
 
-      # The suite skips without a URL and would pass the job without testing anything.
+      # Both suites skip without a URL and would pass the job without testing anything.
       # Secrets are not available to pull requests from forks, so those fail here.
       - name: Check RPC secret
         run: ': "${RPC_URL_1:?repository secret is not set}"'
 
       - name: Fork tests
         run: FOUNDRY_PROFILE=fork forge test -vvv
+
+      - name: Integration tests
+        run: FOUNDRY_PROFILE=integration forge test -vvv

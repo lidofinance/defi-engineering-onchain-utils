@@ -28,6 +28,11 @@ bracket_spacing = false
 int_types = "long"
 quote_style = "double"
 
+# stETH and wstETH are Lido's own contracts and revert instead of returning false, so Wrapgate calls them without
+# SafeERC20. Tokens that reach a contract at call time go through SafeERC20 in AssetRecoverer.
+[lint]
+exclude_lints = ["unused-return", "erc20-unchecked-transfer"]
+
 # Chain ids as --rpc-url aliases, resolved from RPC_URL_<chain id> only when that variable is set.
 [rpc_endpoints]
 1 = "${RPC_URL_1}"
@@ -43,3 +48,6 @@ match_path = "test/unit/*"
 
 [profile.fork]
 match_path = "test/fork/*"
+
+[profile.integration]
+match_path = "test/integration/*"
